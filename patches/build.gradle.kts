@@ -56,7 +56,3 @@ tasks.register<JavaExec>("generatePatchesList") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("util.PatchListGeneratorKt")
 }
-
-tasks.named("publish") {
-    dependsOn("generatePatchesList")
-}
