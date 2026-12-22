@@ -1,8 +1,5 @@
 package app.morphe.patches.pdalife
 
-import app.morphe.patcher.patch.ApkFileType
-import app.morphe.patcher.patch.AppTarget
-import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.resourcePatch
 import java.io.File
@@ -25,53 +22,23 @@ import kotlin.math.min
  * keeping libPDALIFE.so in the APK so System.loadLibrary("PDALIFE") still resolves
  * (no UnsatisfiedLinkError). The now-dead config assets are removed too.
  *
+ * UNIVERSAL PATCH: no compatibleWith() declarations, so Morphe Manager will offer it for any
+ * app. The actual detection happens at patch time via fingerprinting — if the PDALIFE injector
+ * artifacts are absent, the patch throws PatchException and fails loudly. This means clean APKs
+ * and apps that use a different injection mechanism (e.g. Shovel Knight Dig) will correctly
+ * reject this patch instead of being silently modified.
+ *
  * The JNI_OnLoad file offset differs per build, so it is located at patch time through the ELF
  * dynamic symbol table (JNI_OnLoad is an exported dynamic symbol), not at a hard-coded offset.
- *
- * The patch fails loudly when the injector artifacts are absent, so clean reference APKs and
- * Shovel Knight Dig (different mechanism) correctly fail this patch — the required self-test.
  *
  * Nothing in the mods' own single-player modifications is touched.
  */
 @Suppress("DEPRECATION")
 val removePdalifeBrandingPatch = resourcePatch(
     name = "Remove PDALIFE banner and toast",
-    description = "Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show.",
+    description = "Universal patch: Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show. Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent.",
     default = true
 ) {
-    compatibleWith(
-        Compatibility(
-            name = "Slime Rancher",
-            packageName = "com.playdigious.slimerancher",
-            apkFileType = ApkFileType.APK,
-            targets = listOf(AppTarget(version = "1.1.1103"))
-        )
-    )
-    compatibleWith(
-        Compatibility(
-            name = "Subnautica",
-            packageName = "com.unknownworlds.subnautica",
-            apkFileType = ApkFileType.APK,
-            targets = listOf(AppTarget(version = "1.22.83811"))
-        )
-    )
-    compatibleWith(
-        Compatibility(
-            name = "World of Goo 2",
-            packageName = "com.twodboy.wog2",
-            apkFileType = ApkFileType.APK,
-            targets = listOf(AppTarget(version = "1.0.29878322"))
-        )
-    )
-    compatibleWith(
-        Compatibility(
-            name = "Don't Starve Pocket",
-            packageName = "com.kleientertainment.doNotStarvePocket",
-            apkFileType = ApkFileType.APK,
-            targets = listOf(AppTarget(version = "1.19.22"))
-        )
-    )
-
     execute {
         val soPath = "lib/arm64-v8a/libPDALIFE.so"
         val confPath = "assets/PDALIFE.conf"
