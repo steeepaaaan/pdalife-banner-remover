@@ -185,11 +185,11 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
     while (i < e_shnum) {
         val nm = secName(sections[i][0])
         when {
-            sections[i][1] == 11 && nm == ".dynsym" -> { // SHT_DYNSYM
+            sections[i][1] == 11L && nm == ".dynsym" -> { // SHT_DYNSYM
                 dynSymOff = sections[i][2]
                 dynSymSize = sections[i][3]
             }
-            sections[i][1] == 3 && nm == ".dynstr" -> { // SHT_STRTAB
+            sections[i][1] == 3L && nm == ".dynstr" -> { // SHT_STRTAB
                 dynStrOff = sections[i][2]
             }
         }
