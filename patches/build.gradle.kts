@@ -10,7 +10,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.morpheapp:morphe-patcher:2.0.0")
+    compileOnly("app.morphe:morphe-patcher:2.0.0")
     compileOnly(kotlin("stdlib"))
 }
 
