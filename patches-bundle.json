@@ -1,0 +1,7 @@
+{
+  "created_at": "2026-12-22T17:18:36",
+  "description": "## 1.0.0-dev.1 (2026-12-22)\n\n### 🐛 Bug Fixes\n\n* add package-lock.json for npm cache ([e59211a](https://github.com/steeepaaaan/pdalife-banner-remover/commit/e59211aae4ce7f2e983ba3af6ebe5c55af13df16))\n* correct rawResourcePatch import path ([3b5096a](https://github.com/steeepaaaan/pdalife-banner-remover/commit/3b5096ade3acb7c7dd8fddea4f5f91682f000f45))\n\n### ✨ New Features\n\n* add GitHub Actions auto-build for .mpp releases ([f72af71](https://github.com/steeepaaaan/pdalife-banner-remover/commit/f72af718409e89c0d4922af01259b02d70a1a5df))\n* add working Gradle build setup for .mpp output ([f62bcf2](https://github.com/steeepaaaan/pdalife-banner-remover/commit/f62bcf2f94131638eb4487e5126cc09bb59246a3))\n* initial PDALIFE banner and toast remover patch ([a9fa954](https://github.com/steeepaaaan/pdalife-banner-remover/commit/a9fa95453605f0896dc8f9caf4e5589f10eabb88))",
+  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.0.0-dev.1/patches-1.0.0-dev.1.mpp",
+  "signature_download_url": "",
+  "version": "1.0.0-dev.1"
+}
