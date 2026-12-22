@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.0.0...v1.1.0) (2026-12-22)
+
+### ✨ New Features
+
+* make patch universal — works on any app with PDALIFE injection ([de1d168](https://github.com/steeepaaaan/pdalife-banner-remover/commit/de1d1680c495c6236ef2a5f7ea5f9fd2f586ee83))
+
 ## 1.0.0 (2026-12-22)
 
 ### 🐛 Bug Fixes
