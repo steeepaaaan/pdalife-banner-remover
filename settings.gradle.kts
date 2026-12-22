@@ -36,6 +36,7 @@ dependencyResolutionManagement {
                     ?: System.getenv("GITHUB_TOKEN")
             }
         }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
