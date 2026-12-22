@@ -6,7 +6,7 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.deleteResource
 import app.morphe.patcher.patch.listApkEntries
-import app.morphe.patcher.patch.patch.rawResourcePatch
+import app.morphe.patcher.patch.rawResourcePatch
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.resourceFile
 import java.io.File
