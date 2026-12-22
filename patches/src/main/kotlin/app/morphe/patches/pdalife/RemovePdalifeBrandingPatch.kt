@@ -131,7 +131,7 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
     if (so.size < 64) return null
     if (so[0] != 0x7f.toByte() || so[1] != 'E'.code.toByte() ||
         so[2] != 'L'.code.toByte() || so[3] != 'F'.code.toByte()) return null
-    if (so[4] != 2) return null // ELF64 class
+    if (so[4] != 2.toByte()) return null // ELF64 class
 
     val e_phoff = u64(so, 0x20)
     val e_shoff = u64(so, 0x28)
