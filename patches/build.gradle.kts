@@ -41,24 +41,22 @@ tasks.register<Jar>("mpp") {
 
 // Alias for compatibility with the Morphe template's buildAndroid task.
 tasks.register("buildAndroid") {
-    dependsOn(tasks.named("mpp"))
+    dependsOn("mpp")
     doLast {
-        val mpp = tasks.named<Jar>("mpp").get().archiveFile.get().asFile
+        val mpp = project.tasks.named<Jar>("mpp").get().archiveFile.get().asFile
         println("Built .mpp: $mpp (${mpp.length() / 1024} KB)")
     }
 }
 
-tasks {
-    register<JavaExec>("generatePatchesList") {
-        description = "Build patch list JSON for Morphe Manager remote sources"
+tasks.register<JavaExec>("generatePatchesList") {
+    description = "Build patch list JSON for Morphe Manager remote sources"
 
-        dependsOn(tasks.named("mpp"))
+    dependsOn("mpp")
 
-        classpath = sourceSets["main"].runtimeClasspath
-        mainClass.set("util.PatchListGeneratorKt")
-    }
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("util.PatchListGeneratorKt")
+}
 
-    publish {
-        dependsOn("generatePatchesList")
-    }
+tasks.named("publish") {
+    dependsOn("generatePatchesList")
 }
