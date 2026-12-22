@@ -26,6 +26,15 @@ dependencies {
     compileOnly(kotlin("stdlib"))
 }
 
+// Separate configuration so gson and morphe-patcher are available at runtime for the
+// generatePatchesList task but never bundled into the .mpp.
+val patchListGeneratorClasspath = configurations.create("patchListGeneratorClasspath")
+
+dependencies {
+    patchListGeneratorClasspath("app.morphe:morphe-patcher:2.0.0")
+    patchListGeneratorClasspath("com.google.code.gson:gson:2.14.0")
+}
+
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -68,6 +77,6 @@ tasks.register<JavaExec>("generatePatchesList") {
 
     dependsOn("mpp")
 
-    classpath = sourceSets["main"].runtimeClasspath
+    classpath = sourceSets["main"].runtimeClasspath + patchListGeneratorClasspath
     mainClass.set("util.PatchListGeneratorKt")
 }
