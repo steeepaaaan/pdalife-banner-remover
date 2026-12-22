@@ -123,3 +123,6 @@ If you have other pdalife mod APKs, test the patch on at least one more before r
 
 GPLv3 with the Morphe extra condition: do not name a derivative work "Morphe". This project is
 named `pdalife-banner-remover` per the template's naming guidance.
+
+<!-- PATCHES_START -->
+<!-- PATCHES_END -->
