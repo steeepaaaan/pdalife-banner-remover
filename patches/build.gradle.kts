@@ -23,6 +23,7 @@ repositories {
 
 dependencies {
     compileOnly("app.morphe:morphe-patcher:2.0.0")
+    compileOnly("com.google.code.gson:gson:2.14.0")
     compileOnly(kotlin("stdlib"))
 }
 
