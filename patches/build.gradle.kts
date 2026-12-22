@@ -57,7 +57,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
 // Morphe Manager loads patches from any JAR that contains Patch instances
 // (public static fields or no-arg methods returning Patch).
 tasks.register<Jar>("mpp") {
-    archiveClassifier.set("")
+    archiveFileName.set("patches-${version}.mpp")
     destinationDirectory.set(layout.buildDirectory.dir("libs"))
     from(tasks.named("classes").get())
     manifest {
