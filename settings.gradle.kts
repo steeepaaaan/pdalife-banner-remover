@@ -1,3 +1,5 @@
+rootProject.name = "pdalife-banner-remover"
+
 pluginManagement {
     repositories {
         gradlePluginPortal()
@@ -9,10 +11,10 @@ pluginManagement {
             credentials {
                 username = providers.gradleProperty("gpr.user").orNull?.takeIf { it.isNotBlank() }
                     ?: System.getenv("GPR_USER")?.takeIf { it.isNotBlank() }
-                    ?: System.getenv("GITHUB_ACTOR")
+                    ?: System.env["GITHUB_ACTOR"]
                 password = providers.gradleProperty("gpr.key").orNull?.takeIf { it.isNotBlank() }
                     ?: System.getenv("GPR_KEY")?.takeIf { it.isNotBlank() }
-                    ?: System.getenv("GITHUB_TOKEN")
+                    ?: System.env["GITHUB_TOKEN"]
             }
         }
         maven { url = uri("https://jitpack.io") }
@@ -30,5 +32,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "pdalife-banner-remover"
 include("patches")

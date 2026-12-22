@@ -67,7 +67,10 @@ disassembles to the immediate-return sequence).
    ./gradlew :patches:buildAndroid
    ```
 
-   The built `.mpp` is output to `patches/build/libs/patches.mpp` (or `patches-*.mpp`).
+   The built `.mpp` is output to `patches/build/libs/patches.mpp` (and versioned `patches-1.0.0.mpp`).
+
+   The `generatePatchesList` task (`./gradlew :patches:generatePatchesList`) also writes
+   `patches-list.json` for use as a remote patch source in Morphe Manager.
 
 ## Using the patch in Morphe Manager
 
