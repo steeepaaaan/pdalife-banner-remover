@@ -4,18 +4,14 @@ import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.deleteResource
-import app.morphe.patcher.patch.listApkEntries
-import app.morphe.patcher.patch.rawResourcePatch
-import app.morphe.patcher.patch.packageMetadata
-import app.morphe.patcher.patch.resourceFile
+import app.morphe.patcher.patch.resourcePatch
 import java.io.File
 import kotlin.math.min
 
 /**
  * Remove the PDALIFE banner and toast injected by pdalife.com into its modded APKs.
  *
- * RESEARCH (verified on Slime Rancher 1.1.1103, Subnautica 1.22.83811, World of Goo 2
+ * RESEARCH (verified on Slime Rancher 1.1.1103, Subnautica, World of Goo 2
  * 1.0.29878322 and Don't Starve Pocket 1.19.22): every confirmed pdalife mod injects the
  * same native branding mechanism:
  *   - lib/arm64-v8a/libPDALIFE.so   (exports JNI_OnLoad, imports A64HookFunction)
@@ -32,14 +28,13 @@ import kotlin.math.min
  * The JNI_OnLoad file offset differs per build, so it is located at patch time through the ELF
  * dynamic symbol table (JNI_OnLoad is an exported dynamic symbol), not at a hard-coded offset.
  *
- * The patch fails loudly (PatchException) when the injector artifacts are absent, so clean reference
- * APKs and Shovel Knight Dig (different mechanism) correctly fail this patch — the required
- * self-test ("must fail on something it does not recognize").
+ * The patch fails loudly when the injector artifacts are absent, so clean reference APKs and
+ * Shovel Knight Dig (different mechanism) correctly fail this patch — the required self-test.
  *
  * Nothing in the mods' own single-player modifications is touched.
  */
-@Suppress("DEPRECATION", "UNUSED_PARAMETER")
-val removePdalifeBrandingPatch = rawResourcePatch(
+@Suppress("DEPRECATION")
+val removePdalifeBrandingPatch = resourcePatch(
     name = "Remove PDALIFE banner and toast",
     description = "Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show.",
     default = true
@@ -83,21 +78,17 @@ val removePdalifeBrandingPatch = rawResourcePatch(
         val binPath = "assets/PDALIFE.bin"
 
         // --- 1. Fingerprint: refuse anything that is not a pdalife-modded build ---
-        val present = listApkEntries().toSet()
-        if (!present.contains(soPath)) {
-            throw PatchException("$soPath not found — this APK does not appear to be a pdalife mod")
-        }
-        val soFile: File = resourceFile(soPath, copy = false)
+        //    this[path] throws if the entry does not exist (loud failure = self-test).
+        val soFile: File = this[soPath]
         val soBytes = soFile.readBytes()
-        require(soBytes.contains("JNI_OnLoad".toByteArray(Charsets.UTF_8))) {
-            "libPDALIFE.so does not export JNI_OnLoad — not the PDALIFE injector"
+        if (!soBytes.contains("JNI_OnLoad".toByteArray(Charsets.UTF_8))) {
+            throw PatchException("libPDALIFE.so does not export JNI_OnLoad — not the PDALIFE injector")
         }
-        require(soBytes.contains("A64HookFunction".toByteArray(Charsets.UTF_8))) {
-            "libPDALIFE.so does not import A64HookFunction — not the PDALIFE injector"
+        if (!soBytes.contains("A64HookFunction".toByteArray(Charsets.UTF_8))) {
+            throw PatchException("libPDALIFE.so does not import A64HookFunction — not the PDALIFE injector")
         }
-        if (!present.contains(confPath)) {
-            throw PatchException("$confPath not found — this APK does not appear to be a pdalife mod")
-        }
+        // assets/PDALIFE.conf must exist; this[confPath] throws if absent.
+        this[confPath]
 
         // --- 2. Neutralize JNI_OnLoad: return JNI_VERSION_1_4 immediately ---
         //    movz w0, #0x4 ; movk w0, #0x1, lsl #16 ; ret   =>   w0 = 0x00010004 = JNI_VERSION_1_4
@@ -109,8 +100,8 @@ val removePdalifeBrandingPatch = rawResourcePatch(
         soFile.writeBytes(soBytes)
 
         // --- 3. Remove the now-dead config assets ---
-        deleteResource(confPath)
-        deleteResource(binPath)
+        delete(confPath)
+        delete(binPath)
     }
 }
 
