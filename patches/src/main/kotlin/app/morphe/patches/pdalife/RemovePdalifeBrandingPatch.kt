@@ -81,10 +81,10 @@ val removePdalifeBrandingPatch = resourcePatch(
         //    this[path] throws if the entry does not exist (loud failure = self-test).
         val soFile: File = this[soPath]
         val soBytes = soFile.readBytes()
-        if (!soBytes.contains("JNI_OnLoad".toByteArray(Charsets.UTF_8))) {
+        if (!containsBytes(soBytes, "JNI_OnLoad".toByteArray(Charsets.UTF_8))) {
             throw PatchException("libPDALIFE.so does not export JNI_OnLoad — not the PDALIFE injector")
         }
-        if (!soBytes.contains("A64HookFunction".toByteArray(Charsets.UTF_8))) {
+        if (!containsBytes(soBytes, "A64HookFunction".toByteArray(Charsets.UTF_8))) {
             throw PatchException("libPDALIFE.so does not import A64HookFunction — not the PDALIFE injector")
         }
         // assets/PDALIFE.conf must exist; this[confPath] throws if absent.
@@ -116,9 +116,9 @@ private const val JNI_VERSION_1_4 = 0x00010004
  * Verified by disassembly: decodes to `mov w0, #0x4 / movk w0, #0x1, lsl #16 / ret`.
  */
 private val RETURN_JNI_VERSION_1_4 = byteArrayOf(
-    0x80, 0x00, 0x80, 0x52,
-    0x20, 0x00, 0xa0, 0x72,
-    0xc0, 0x03, 0x5f, 0xd6
+    0x80.toByte(), 0x00.toByte(), 0x80.toByte(), 0x52.toByte(),
+    0x20.toByte(), 0x00.toByte(), 0xa0.toByte(), 0x72.toByte(),
+    0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte()
 )
 
 /**
@@ -223,3 +223,15 @@ private fun u32(data: ByteArray, off: Int): Int =
 /** Unsigned 64-bit little-endian read. */
 private fun u64(data: ByteArray, off: Int): Long =
     (u32(data, off).toLong() and 0xFFFFFFFFL) or ((u32(data, off + 4).toLong() and 0xFFFFFFFFL) shl 32)
+
+/** Returns true if [haystack] contains [needle] as a contiguous subsequence. */
+private fun containsBytes(haystack: ByteArray, needle: ByteArray): Boolean {
+    if (needle.isEmpty() || haystack.size < needle.size) return false
+    outer: for (i in 0 until haystack.size - needle.size + 1) {
+        for (j in needle.indices) {
+            if (haystack[i + j] != needle[j]) continue outer
+        }
+        return true
+    }
+    return false
+}
