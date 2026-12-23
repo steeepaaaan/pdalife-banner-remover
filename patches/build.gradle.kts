@@ -1,5 +1,5 @@
 group = "app.morphe.patches.pdalife"
-version = "1.1.1"
+version = project.findProperty("version") as? String ?: "1.1.1"
 
 plugins {
     kotlin("jvm") version "2.1.0"
