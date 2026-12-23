@@ -1,3 +1,9 @@
+## [1.1.2](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.1...v1.1.2) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* align Gradle version with release 1.1.1 so .mpp artifact name matches ([d89e58f](https://github.com/steeepaaaan/pdalife-banner-remover/commit/d89e58f3a115c145b664339ed11c87658f9cbee9))
+
 ## [1.1.1](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.0...v1.1.1) (2026-12-23)
 
 ### 🐛 Bug Fixes

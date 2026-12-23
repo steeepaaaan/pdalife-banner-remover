@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T15:11:17",
-  "description": "## [1.1.1](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.0...v1.1.1) (2026-12-23)\n\n### 🐛 Bug Fixes\n\n* ELF parse ArrayIndexOutOfBoundsException in PDALIFE banner patch (v1.1.1) ([16ce317](https://github.com/steeepaaaan/pdalife-banner-remover/commit/16ce317a36ae6ede59614b6cdff4f5b07b4a0e30))\n* Kotlin Long/Int comparison error in ELF parser ([71b632d](https://github.com/steeepaaaan/pdalife-banner-remover/commit/71b632d7e17724dd659b991694c8c848b18fab2b))",
-  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.1/patches-1.1.1.mpp",
+  "created_at": "2026-12-23T15:14:44",
+  "description": "## [1.1.2](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.1...v1.1.2) (2026-12-23)\n\n### 🐛 Bug Fixes\n\n* align Gradle version with release 1.1.1 so .mpp artifact name matches ([d89e58f](https://github.com/steeepaaaan/pdalife-banner-remover/commit/d89e58f3a115c145b664339ed11c87658f9cbee9))",
+  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.2/patches-1.1.2.mpp",
   "signature_download_url": "",
-  "version": "1.1.1"
+  "version": "1.1.2"
 }
