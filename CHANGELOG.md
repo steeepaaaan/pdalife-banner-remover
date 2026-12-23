@@ -1,3 +1,9 @@
+## [1.1.4](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.3...v1.1.4) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* make Gradle version dynamic to match semantic-release version ([1e2b5cd](https://github.com/steeepaaaan/pdalife-banner-remover/commit/1e2b5cd062ae1fb61bda3802d0d1a75c5e263954))
+
 ## [1.1.3](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.2...v1.1.3) (2026-12-23)
 
 ### 🐛 Bug Fixes
