@@ -121,13 +121,13 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
 
     /** Map a virtual address to a file offset via the PT_LOAD program headers. */
     fun vaddrToOffset(vaddr: Long): Long? {
-        if (e_phoff == 0 || e_phoff > so.size || e_phentsize == 0) return null
+        if (e_phoff == 0L || e_phoff > so.size.toLong() || e_phentsize == 0) return null
         val maxPhnum = ((so.size - e_phoff) / e_phentsize).toInt()
         var i = 0
         val phnum = min(e_phnum, maxPhnum)
         while (i < phnum) {
             val ph = e_phoff + i.toLong() * e_phentsize
-            if (ph + 40 > so.size) break
+            if (ph + 40 > so.size.toLong()) break
             if (u32(so, ph.toInt()) == 1) { // PT_LOAD
                 val p_offset = u64(so, (ph + 8).toInt())
                 val p_vaddr = u64(so, (ph + 16).toInt())
@@ -142,13 +142,13 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
     }
 
     // Section headers: [sh_name, sh_type, sh_offset, sh_size]
-    if (e_shoff > so.size || e_shentsize == 0) return null
+    if (e_shoff > so.size.toLong() || e_shentsize == 0) return null
     val maxSections = ((so.size - e_shoff) / e_shentsize).toInt()
     val sections = Array(min(e_shnum, maxSections)) { LongArray(4) }
     var i = 0
     while (i < sections.size) {
         val sh = e_shoff + i.toLong() * e_shentsize
-        if (sh + 40 > so.size) break
+        if (sh + 40 > so.size.toLong()) break
         sections[i][0] = u32(so, sh.toInt()).toLong() and 0xFFFFFFFFL
         sections[i][1] = u32(so, (sh + 4).toInt()).toLong() and 0xFFFFFFFFL
         sections[i][2] = u64(so, (sh + 24).toInt())
@@ -160,7 +160,7 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
 
     fun secName(off: Long): String {
         val start = shstrOff + off
-        if (start < 0 || start > so.size) return ""
+        if (start < 0L || start > so.size.toLong()) return ""
         var p = start.toInt()
         val end = min(p + 4096, so.size)
         while (p < end && so[p] != 0.toByte()) p++
@@ -184,11 +184,11 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
         }
         i++
     }
-    if (dynSymOff < 0 || dynSymOff > so.size || dynStrOff < 0 || dynStrOff > so.size) return null
+    if (dynSymOff < 0L || dynSymOff > so.size.toLong() || dynStrOff < 0L || dynStrOff > so.size.toLong()) return null
 
     fun dynStr(nameOff: Long): String {
         val start = dynStrOff + nameOff
-        if (start < 0 || start > so.size) return ""
+        if (start < 0L || start > so.size.toLong()) return ""
         var p = start.toInt()
         val end = min(p + 4096, so.size)
         while (p < end && so[p] != 0.toByte()) p++
@@ -200,7 +200,7 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
     i = 0
     while (i < symCount) {
         val sym = dynSymOff + i.toLong() * 24
-        if (sym + 24 > so.size) break
+        if (sym + 24 > so.size.toLong()) break
         val stName = u32(so, sym.toInt()).toLong() and 0xFFFFFFFFL
         val stValue = u64(so, (sym + 8).toInt())
         if (dynStr(stName) == "JNI_OnLoad") {
