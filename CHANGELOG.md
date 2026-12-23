@@ -1,3 +1,10 @@
+## [1.1.1](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.0...v1.1.1) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* ELF parse ArrayIndexOutOfBoundsException in PDALIFE banner patch (v1.1.1) ([16ce317](https://github.com/steeepaaaan/pdalife-banner-remover/commit/16ce317a36ae6ede59614b6cdff4f5b07b4a0e30))
+* Kotlin Long/Int comparison error in ELF parser ([71b632d](https://github.com/steeepaaaan/pdalife-banner-remover/commit/71b632d7e17724dd659b991694c8c848b18fab2b))
+
 ## [1.1.0](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.0.0...v1.1.0) (2026-12-22)
 
 ### ✨ New Features
