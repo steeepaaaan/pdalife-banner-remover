@@ -1,3 +1,9 @@
+## [1.1.5](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.4...v1.1.5) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* Morphe cannot load patches from .mpp ([23e4983](https://github.com/steeepaaaan/pdalife-banner-remover/commit/23e4983cecb3ff77517b77af11e1409aa8548a81))
+
 ## [1.1.4](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.3...v1.1.4) (2026-12-23)
 
 ### 🐛 Bug Fixes
