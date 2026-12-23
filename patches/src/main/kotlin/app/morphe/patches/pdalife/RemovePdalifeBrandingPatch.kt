@@ -2,6 +2,7 @@ package app.morphe.patches.pdalife
 
 import app.morphe.patcher.patch.Patch
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
 import java.io.File
 import kotlin.jvm.JvmField
@@ -37,7 +38,7 @@ import kotlin.math.min
  */
 @Suppress("DEPRECATION")
 @JvmField
-val removePdalifeBrandingPatch: Patch = resourcePatch(
+val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
     description = "Universal patch: Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show. Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent.",
     default = true
