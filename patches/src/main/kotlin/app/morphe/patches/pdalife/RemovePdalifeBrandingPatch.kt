@@ -61,6 +61,9 @@ val removePdalifeBrandingPatch = resourcePatch(
         //    movz w0, #0x4 ; movk w0, #0x1, lsl #16 ; ret   =>   w0 = 0x00010004 = JNI_VERSION_1_4
         val offset = findJniOnLoadFileOffset(soBytes)
             ?: throw PatchException("JNI_OnLoad symbol not found in $soPath")
+        if (offset < 0 || offset + RETURN_JNI_VERSION_1_4.size > soBytes.size) {
+            throw PatchException("JNI_OnLoad offset $offset is outside $soPath")
+        }
         for (i in RETURN_JNI_VERSION_1_4.indices) {
             soBytes[offset + i] = RETURN_JNI_VERSION_1_4[i]
         }
@@ -93,6 +96,14 @@ private val RETURN_JNI_VERSION_1_4 = byteArrayOf(
  * parsing its dynamic symbol table (.dynsym / .dynstr). Returns null if not found.
  * Works on stripped libraries because JNI_OnLoad is an exported dynamic symbol.
  * Android shared objects are little-endian, so reads are little-endian.
+ *
+ * NOTE: the ELF64 header fields e_phentsize/e_phnum/e_shentsize/e_shnum/e_shstrndx are
+ * Elf64_Half (2 bytes) at offsets 0x36-0x3e and must be read with u16(), not u32() — a u32
+ * read there bleeds into the next field and produces garbage offsets (this used to read
+ * section headers at out-of-bounds file offsets and crash with ArrayIndexOutOfBoundsException).
+ * Every table read below is bounds-checked against so.size: if the ELF tables are truncated,
+ * corrupted or otherwise unusable, this returns null and the caller fails loudly instead
+ * of throwing a raw index-out-of-bounds.
  */
 private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
     if (so.size < 64) return null
@@ -102,16 +113,21 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
 
     val e_phoff = u64(so, 0x20)
     val e_shoff = u64(so, 0x28)
-    val e_phentsize = u32(so, 0x36)
-    val e_phnum = u32(so, 0x38)
-    val e_shentsize = u32(so, 0x3a)
-    val e_shnum = u32(so, 0x3c)
-    val e_shstrndx = u32(so, 0x3e)
+    val e_phentsize = u16(so, 0x36)
+    val e_phnum = u16(so, 0x38)
+    val e_shentsize = u16(so, 0x3a)
+    val e_shnum = u16(so, 0x3c)
+    val e_shstrndx = u16(so, 0x3e)
 
+    /** Map a virtual address to a file offset via the PT_LOAD program headers. */
     fun vaddrToOffset(vaddr: Long): Long? {
+        if (e_phoff == 0 || e_phoff > so.size || e_phentsize == 0) return null
+        val maxPhnum = ((so.size - e_phoff) / e_phentsize).toInt()
         var i = 0
-        while (i < e_phnum) {
+        val phnum = min(e_phnum, maxPhnum)
+        while (i < phnum) {
             val ph = e_phoff + i.toLong() * e_phentsize
+            if (ph + 40 > so.size) break
             if (u32(so, ph.toInt()) == 1) { // PT_LOAD
                 val p_offset = u64(so, (ph + 8).toInt())
                 val p_vaddr = u64(so, (ph + 16).toInt())
@@ -126,30 +142,36 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
     }
 
     // Section headers: [sh_name, sh_type, sh_offset, sh_size]
-    val sections = Array(e_shnum) { LongArray(4) }
+    if (e_shoff > so.size || e_shentsize == 0) return null
+    val maxSections = ((so.size - e_shoff) / e_shentsize).toInt()
+    val sections = Array(min(e_shnum, maxSections)) { LongArray(4) }
     var i = 0
-    while (i < e_shnum) {
+    while (i < sections.size) {
         val sh = e_shoff + i.toLong() * e_shentsize
+        if (sh + 40 > so.size) break
         sections[i][0] = u32(so, sh.toInt()).toLong() and 0xFFFFFFFFL
         sections[i][1] = u32(so, (sh + 4).toInt()).toLong() and 0xFFFFFFFFL
         sections[i][2] = u64(so, (sh + 24).toInt())
         sections[i][3] = u64(so, (sh + 32).toInt())
         i++
     }
-    val shstrOff = sections[e_shstrndx.toInt()][2]
+    if (e_shstrndx >= sections.size) return null
+    val shstrOff = sections[e_shstrndx][2]
 
     fun secName(off: Long): String {
-        var p = (shstrOff + off).toInt()
+        val start = shstrOff + off
+        if (start < 0 || start > so.size) return ""
+        var p = start.toInt()
         val end = min(p + 4096, so.size)
         while (p < end && so[p] != 0.toByte()) p++
-        return String(so, (shstrOff + off).toInt(), p - (shstrOff + off).toInt(), Charsets.UTF_8)
+        return String(so, start.toInt(), p - start.toInt(), Charsets.UTF_8)
     }
 
     var dynSymOff = -1L
     var dynSymSize = 0L
     var dynStrOff = -1L
     i = 0
-    while (i < e_shnum) {
+    while (i < sections.size) {
         val nm = secName(sections[i][0])
         when {
             sections[i][1] == 11L && nm == ".dynsym" -> { // SHT_DYNSYM
@@ -162,25 +184,36 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
         }
         i++
     }
-    if (dynSymOff < 0 || dynStrOff < 0) return null
+    if (dynSymOff < 0 || dynSymOff > so.size || dynStrOff < 0 || dynStrOff > so.size) return null
 
-    i = 0
-    val symCount = (dynSymSize / 24).toInt()
-    while (i < symCount) {
-        val sym = dynSymOff + i.toLong() * 24
-        val stName = u32(so, sym.toInt()).toLong() and 0xFFFFFFFFL
-        val stValue = u64(so, (sym + 8).toInt())
-        var p = (dynStrOff + stName).toInt()
+    fun dynStr(nameOff: Long): String {
+        val start = dynStrOff + nameOff
+        if (start < 0 || start > so.size) return ""
+        var p = start.toInt()
         val end = min(p + 4096, so.size)
         while (p < end && so[p] != 0.toByte()) p++
-        val name = String(so, (dynStrOff + stName).toInt(), p - (dynStrOff + stName).toInt(), Charsets.UTF_8)
-        if (name == "JNI_OnLoad") {
+        return String(so, start.toInt(), p - start.toInt(), Charsets.UTF_8)
+    }
+
+    val maxSyms = ((so.size - dynSymOff) / 24).toInt()
+    val symCount = min((dynSymSize / 24).toInt(), maxSyms).coerceAtLeast(0)
+    i = 0
+    while (i < symCount) {
+        val sym = dynSymOff + i.toLong() * 24
+        if (sym + 24 > so.size) break
+        val stName = u32(so, sym.toInt()).toLong() and 0xFFFFFFFFL
+        val stValue = u64(so, (sym + 8).toInt())
+        if (dynStr(stName) == "JNI_OnLoad") {
             return vaddrToOffset(stValue)?.toInt()
         }
         i++
     }
     return null
 }
+
+/** Unsigned 16-bit little-endian read (Elf64_Half fields are 2 bytes). */
+private fun u16(data: ByteArray, off: Int): Int =
+    (data[off].toInt() and 0xFF) or ((data[off + 1].toInt() and 0xFF) shl 8)
 
 /** Unsigned 32-bit little-endian read. */
 private fun u32(data: ByteArray, off: Int): Int =
