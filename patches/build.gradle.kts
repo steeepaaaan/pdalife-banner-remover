@@ -59,7 +59,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
 tasks.register<Jar>("mpp") {
     archiveFileName.set("patches-${version}.mpp")
     destinationDirectory.set(layout.buildDirectory.dir("libs"))
-    from(tasks.named("classes").get())
+    dependsOn("compileKotlin")
+    from(tasks.named("compileKotlin").get())
     manifest {
         attributes["Implementation-Version"] = version.toString()
         attributes["Implementation-Title"] = "PDALIFE Banner Remover"
