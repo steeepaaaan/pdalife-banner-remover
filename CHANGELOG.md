@@ -1,3 +1,9 @@
+## [1.1.3](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.2...v1.1.3) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* mpp task reads from compileKotlin output instead of classes ([3bd88e8](https://github.com/steeepaaaan/pdalife-banner-remover/commit/3bd88e8008c03f91b3db4082eb85ea3624aa15a9))
+
 ## [1.1.2](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.1...v1.1.2) (2026-12-23)
 
 ### 🐛 Bug Fixes
