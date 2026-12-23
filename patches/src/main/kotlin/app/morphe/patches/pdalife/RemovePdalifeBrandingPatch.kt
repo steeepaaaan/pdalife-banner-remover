@@ -34,6 +34,7 @@ import kotlin.math.min
  * Nothing in the mods' own single-player modifications is touched.
  */
 @Suppress("DEPRECATION")
+@JvmField
 val removePdalifeBrandingPatch = resourcePatch(
     name = "Remove PDALIFE banner and toast",
     description = "Universal patch: Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show. Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent.",

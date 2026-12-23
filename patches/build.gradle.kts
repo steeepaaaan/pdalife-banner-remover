@@ -60,7 +60,10 @@ tasks.register<Jar>("mpp") {
     archiveFileName.set("patches-${version}.mpp")
     destinationDirectory.set(layout.buildDirectory.dir("libs"))
     dependsOn("compileKotlin")
-    from(tasks.named("compileKotlin").get())
+    from(tasks.named("compileKotlin").get()) {
+        include("**/*.class")
+        include("META-INF/**")
+    }
     manifest {
         attributes["Implementation-Version"] = version.toString()
         attributes["Implementation-Title"] = "PDALIFE Banner Remover"
