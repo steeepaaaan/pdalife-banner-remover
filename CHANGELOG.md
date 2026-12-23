@@ -1,3 +1,10 @@
+## [1.1.6](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.5...v1.1.6) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* expose patch as public static Patch field for Morphe discovery ([03ce04d](https://github.com/steeepaaaan/pdalife-banner-remover/commit/03ce04d5ff34532084d617f1b7b6043a86fa9938))
+* type patch field as Patch<ResourcePatchContext> for Morphe discovery ([8ce172e](https://github.com/steeepaaaan/pdalife-banner-remover/commit/8ce172e66d9b1183368a8809f2205c2f0d2b1127))
+
 ## [1.1.5](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.4...v1.1.5) (2026-12-23)
 
 ### 🐛 Bug Fixes
