@@ -1,3 +1,9 @@
+## [1.1.18](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.17...v1.1.18) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* use .so file size instead of build ID for game detection ([da982d6](https://github.com/steeepaaaan/pdalife-banner-remover/commit/da982d6f9b0e320a39377148e693101f50fcf3b7))
+
 ## [1.1.17](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.16...v1.1.17) (2026-12-26)
 
 ### 🐛 Bug Fixes
