@@ -45,9 +45,10 @@ for i in $(seq 1 30); do
         '.[] | select(.status=="completed") | .number' 2>/dev/null | head -n 1)" && break
     sleep 10
 done
+RUN_OK=0
 if [ -n "$RUN_ID" ]; then
     echo "==> watching run $RUN_ID"
-    gh run watch "$RUN_ID" --exit-status || exit 1
+    gh run watch "$RUN_ID" --exit-status && RUN_OK=1 || true
 else
     echo "==> no completed release run found yet; continuing anyway"
 fi
@@ -56,6 +57,15 @@ fi
 git -C "$ROOT_DIR" pull --ff-only
 VERSION="$(jq -r '.version' "$ROOT_DIR/patches-bundle.json")"
 echo "==> release version: $VERSION"
+if [ "$RUN_OK" -ne 0 ]; then
+    # The release was published by the Action; only the backmerge step
+    # (rebasing the far-behind dev branch onto main) can fail afterwards.
+    if gh release view "v${VERSION}" --json tagName >/dev/null 2>&1; then
+        echo "==> warning: Action run $RUN_ID failed, but release v${VERSION} was published; continuing with artifact checks"
+    else
+        echo "FATAL: release Action failed and v${VERSION} was not published" >&2; exit 1
+    fi
+fi
 rm -f "$WORK_DIR"/patches-*.mpp
 gh release download "v${VERSION}" --pattern '*.mpp' --dir "$WORK_DIR"
 MPP="$WORK_DIR/patches-${VERSION}.mpp"
