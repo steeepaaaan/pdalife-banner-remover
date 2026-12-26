@@ -10,8 +10,8 @@
 #      release .mpp from the GitHub release.
 #   3. Checks the bundle has classes.dex and Name/Version in MANIFEST.MF.
 #   4. Runs the Morphe desktop tool (Java 21, v2.8.0) to list and patch.
-#   5. Requires a successful patch and verifies out.apk: only the 12 JNI_OnLoad
-#      bytes changed, PDALIFE assets gone.
+#   5. Requires a successful patch and verifies out.apk: hook installer entries
+#      are NOP'd with ARM64 ret, PDALIFE config assets are intact.
 #   6. Patches the clean APK: it must fail and name what is missing.
 #
 # Kept out of git: everything under work/.
@@ -152,17 +152,18 @@ done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
 [ "$bad" -eq 0 ] || exit 1
 echo "==> library: 4 functions NOP'd with ret (16 bytes); no other .so changes"
 
-# PDALIFE config assets must exist but be empty (0 bytes).
+# PDALIFE config assets must exist and be INTACT (not empty, not removed).
+# Valid config means the PDALIFE background thread does not crash.
 for asset in assets/PDALIFE.conf assets/PDALIFE.bin; do
     if ! unzip -p "$WORK_DIR/out.apk" "$asset" >/dev/null 2>&1; then
         echo "FATAL: $asset missing from patched APK" >&2; exit 1
     fi
     size="$(unzip -p "$WORK_DIR/out.apk" "$asset" | wc -c)"
-    if [ "$size" -ne 0 ]; then
-        echo "FATAL: $asset is $size bytes, expected 0 (empty)" >&2; exit 1
+    if [ "$size" -eq 0 ]; then
+        echo "FATAL: $asset is empty (0 bytes), expected intact config" >&2; exit 1
     fi
 done
-echo "==> PDALIFE config assets present but empty (0 bytes)"
+echo "==> PDALIFE config assets intact (non-empty)"
 
 # --- 6. Clean APK must fail and name what is missing ----------------------
 rm -f "$WORK_DIR/clean-result.json"
