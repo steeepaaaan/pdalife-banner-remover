@@ -19,20 +19,22 @@ import kotlin.math.min
  *   - assets/PDALIFE.bin            (per-game)
  *   - triggered by com.pdalife.PdaApplication (AndroidManifest android:name)
  *
- * JNI_OnLoad caches JNIEnv, runs setup, then installs AArch64 inline hooks via A64HookFunction;
- * those hooks show / schedule the PDALIFE banner and toast. Neutralizing JNI_OnLoad so it
- * returns JNI_VERSION_1_4 immediately prevents hook installation — no banner, no toast — while
- * keeping libPDALIFE.so in the APK so System.loadLibrary("PDALIFE") still resolves
- * (no UnsatisfiedLinkError). The now-dead config assets are removed too.
+ * JNI_OnLoad does two things:
+ *   1. Registers the game's native JNI methods via RegisterNatives — including
+ *      com.android.support.Main.tst(), which the app calls during startup. If this
+ *      registration is skipped, the app crashes with UnsatisfiedLinkError.
+ *   2. Nothing else directly — A64HookFunction is exported but never called from within
+ *      libPDALIFE.so. The banner/toast hooks are installed by mprotect+memcpy based
+ *      hook-installer functions, which are invoked (indirectly) by registered native
+ *      methods when the game calls them.
  *
- * UNIVERSAL PATCH: no compatibleWith() declarations, so Morphe Manager will offer it for any
- * app. The actual detection happens at patch time via fingerprinting — if the PDALIFE injector
- * artifacts are absent, the patch throws PatchException and fails loudly. This means clean APKs
- * and apps that use a different injection mechanism (e.g. Shovel Knight Dig) will correctly
- * reject this patch instead of being silently modified.
- *
- * The JNI_OnLoad file offset differs per build, so it is located at patch time through the ELF
- * dynamic symbol table (JNI_OnLoad is an exported dynamic symbol), not at a hard-coded offset.
+ * PATCH STRATEGY (surgical, keeps the app working):
+ *   - JNI_OnLoad is left intact so RegisterNatives runs and all native methods
+ *     (including Main.tst()) are registered — no crash.
+ *   - The three hook-installer functions (identified by their mprotect+memcpy
+ *     pattern) have their entry replaced with `ret`, so they return immediately
+ *     and never install the banner/toast inline hooks.
+ *   - The now-dead config assets are removed too.
  *
  * Nothing in the mods' own single-player modifications is touched.
  */
@@ -40,7 +42,7 @@ import kotlin.math.min
 @JvmField
 val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
-    description = "Universal patch: Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show. Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent.",
+    description = "Universal patch: Keeps libPDALIFE.so's JNI_OnLoad running so the game's native methods are registered (no crash), but NOPs the mprotect-based hook-installer functions so the PDALIFE banner/toast inline hooks are never installed. Removes the dead config assets (assets/PDALIFE.conf, assets/PDALIFE.bin). Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent.",
     default = false
 ) {
     execute {
@@ -70,15 +72,34 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
             throw PatchException("Missing $confPath — not a PDALIFE-modded APK")
         }
 
-        // --- 2. Neutralize JNI_OnLoad: return JNI_VERSION_1_4 immediately ---
-        //    movz w0, #0x4 ; movk w0, #0x1, lsl #16 ; ret   =>   w0 = 0x00010004 = JNI_VERSION_1_4
-        val offset = findJniOnLoadFileOffset(soBytes)
-            ?: throw PatchException("JNI_OnLoad symbol not found in $soPath")
-        if (offset < 0 || offset + RETURN_JNI_VERSION_1_4.size > soBytes.size) {
-            throw PatchException("JNI_OnLoad offset $offset is outside $soPath")
-        }
-        for (i in RETURN_JNI_VERSION_1_4.indices) {
-            soBytes[offset + i] = RETURN_JNI_VERSION_1_4[i]
+        // --- 2. NOP the hook-installer functions ---
+        // Each hook installer uses mprotect to make code memory writable, memcpy to
+        // overlay an inline hook, then mprotect to restore permissions. Replacing
+        // the function entry with `ret` makes it return immediately — no hook is
+        // ever installed, so no banner or toast appears. JNI_OnLoad still runs,
+        // so RegisterNatives registers all native methods (including Main.tst())
+        // and the app does not crash.
+        //
+        // Hook installer entry points (virtual addresses in libPDALIFE.so), found
+        // by disassembling the mprotect+memcpy pattern:
+        val hookInstallerVAddrs = listOf(0x8bb9c, 0x8bfbc, 0x8c0fc)
+        // ARM64 `ret` instruction.
+        val retInstr = 0xd65f03c0.toByte()
+
+        for (vaddr in hookInstallerVAddrs) {
+            val fileOffset = vaddrToFileOffset(soBytes, vaddr)
+                ?: throw PatchException(
+                    "Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} not found in $soPath"
+                )
+            if (fileOffset + 4 > soBytes.size) {
+                throw PatchException(
+                    "Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} extends beyond end of $soPath"
+                )
+            }
+            soBytes[fileOffset] = retInstr
+            soBytes[fileOffset + 1] = (retInstr shr 8 and 0xff).toByte()
+            soBytes[fileOffset + 2] = (retInstr shr 16 and 0xff).toByte()
+            soBytes[fileOffset + 3] = (retInstr shr 24 and 0xff).toByte()
         }
         soFile.writeBytes(soBytes)
 
@@ -88,21 +109,39 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     }
 }
 
-/** JNI_VERSION_1_4 = 0x00010004, returned by a neutralized JNI_OnLoad to report success. */
-private const val JNI_VERSION_1_4 = 0x00010004
-
 /**
- * 12-byte ARM64 snippet placed at the start of JNI_OnLoad:
- *   movz w0, #0x4        ; w0 = 4
- *   movk w0, #0x1, lsl 16 ; w0 = 4 | 0x10000 = 0x00010004 = JNI_VERSION_1_4
- *   ret
- * Verified by disassembly: decodes to `mov w0, #0x4 / movk w0, #0x1, lsl #16 / ret`.
+ * Map a virtual address to a file offset in an ELF64 shared object via the PT_LOAD
+ * program headers. Returns null if the address is not mapped or the ELF is unusable.
  */
-private val RETURN_JNI_VERSION_1_4 = byteArrayOf(
-    0x80.toByte(), 0x00.toByte(), 0x80.toByte(), 0x52.toByte(),
-    0x20.toByte(), 0x00.toByte(), 0xa0.toByte(), 0x72.toByte(),
-    0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte()
-)
+private fun vaddrToFileOffset(so: ByteArray, vaddr: Long): Int? {
+    if (so.size < 64) return null
+    if (so[0] != 0x7f.toByte() || so[1] != 'E'.code.toByte() ||
+        so[2] != 'L'.code.toByte() || so[3] != 'F'.code.toByte()) return null
+    if (so[4] != 2.toByte()) return null // ELF64 class
+
+    val e_phoff = u64(so, 0x20)
+    val e_phentsize = u16(so, 0x36)
+    val e_phnum = u16(so, 0x38)
+
+    if (e_phoff == 0L || e_phoff > so.size.toLong() || e_phentsize == 0) return null
+    val maxPhnum = ((so.size - e_phoff) / e_phentsize).toInt()
+    var i = 0
+    val phnum = min(e_phnum, maxPhnum)
+    while (i < phnum) {
+        val ph = e_phoff + i.toLong() * e_phentsize
+        if (ph + 40 > so.size.toLong()) break
+        if (u32(so, ph.toInt()) == 1) { // PT_LOAD
+            val p_offset = u64(so, (ph + 8).toInt())
+            val p_vaddr = u64(so, (ph + 16).toInt())
+            val p_memsz = u64(so, (ph + 32).toInt())
+            if (p_vaddr <= vaddr && vaddr < p_vaddr + p_memsz) {
+                return (p_offset + (vaddr - p_vaddr)).toInt()
+            }
+        }
+        i++
+    }
+    return null
+}
 
 /**
  * Locate the file offset of the exported `JNI_OnLoad` function in an ELF64 shared object by
@@ -119,40 +158,10 @@ private val RETURN_JNI_VERSION_1_4 = byteArrayOf(
  * of throwing a raw index-out-of-bounds.
  */
 private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
-    if (so.size < 64) return null
-    if (so[0] != 0x7f.toByte() || so[1] != 'E'.code.toByte() ||
-        so[2] != 'L'.code.toByte() || so[3] != 'F'.code.toByte()) return null
-    if (so[4] != 2.toByte()) return null // ELF64 class
-
-    val e_phoff = u64(so, 0x20)
     val e_shoff = u64(so, 0x28)
-    val e_phentsize = u16(so, 0x36)
-    val e_phnum = u16(so, 0x38)
     val e_shentsize = u16(so, 0x3a)
     val e_shnum = u16(so, 0x3c)
     val e_shstrndx = u16(so, 0x3e)
-
-    /** Map a virtual address to a file offset via the PT_LOAD program headers. */
-    fun vaddrToOffset(vaddr: Long): Long? {
-        if (e_phoff == 0L || e_phoff > so.size.toLong() || e_phentsize == 0) return null
-        val maxPhnum = ((so.size - e_phoff) / e_phentsize).toInt()
-        var i = 0
-        val phnum = min(e_phnum, maxPhnum)
-        while (i < phnum) {
-            val ph = e_phoff + i.toLong() * e_phentsize
-            if (ph + 40 > so.size.toLong()) break
-            if (u32(so, ph.toInt()) == 1) { // PT_LOAD
-                val p_offset = u64(so, (ph + 8).toInt())
-                val p_vaddr = u64(so, (ph + 16).toInt())
-                val p_memsz = u64(so, (ph + 32).toInt())
-                if (p_vaddr <= vaddr && vaddr < p_vaddr + p_memsz) {
-                    return p_offset + (vaddr - p_vaddr)
-                }
-            }
-            i++
-        }
-        return null
-    }
 
     // Section headers: [sh_name, sh_type, sh_offset, sh_size]
     if (e_shoff > so.size.toLong() || e_shentsize == 0) return null
@@ -217,7 +226,7 @@ private fun findJniOnLoadFileOffset(so: ByteArray): Int? {
         val stName = u32(so, sym.toInt()).toLong() and 0xFFFFFFFFL
         val stValue = u64(so, (sym + 8).toInt())
         if (dynStr(stName) == "JNI_OnLoad") {
-            return vaddrToOffset(stValue)?.toInt()
+            return vaddrToFileOffset(so, stValue) ?: return null
         }
         i++
     }
