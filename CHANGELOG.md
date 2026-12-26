@@ -1,3 +1,10 @@
+## [1.1.14](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.13...v1.1.14) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* add missing kotlin.math.min import ([1c2e890](https://github.com/steeepaaaan/pdalife-banner-remover/commit/1c2e89011af7d504c9147f1743612034e787a766))
+* surgical patch v3 — NOP 4 functions + empty config assets ([748ea66](https://github.com/steeepaaaan/pdalife-banner-remover/commit/748ea6651fb685f88db1802665fe7d49421c4a90))
+
 ## [1.1.13](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.12...v1.1.13) (2026-12-26)
 
 ### 🐛 Bug Fixes

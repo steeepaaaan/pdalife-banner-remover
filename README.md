@@ -129,14 +129,14 @@ GPLv3 with the Morphe extra condition: do not name a derivative work "Morphe". T
 named `pdalife-banner-remover` per the template's naming guidance.
 
 <!-- PATCHES_START -->
-> **[v1.1.13](https://github.com/steeepaaaan/pdalife-banner-remover/releases/tag/v1.1.13)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.1.14](https://github.com/steeepaaaan/pdalife-banner-remover/releases/tag/v1.1.14)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
 <details open>
 <summary>🌐 Universal&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Keeps libPDALIFE.so completely intact so JNI_OnLoad runs and all native methods are registered (no crash). Replaces PDALIFE config assets (assets/PDALIFE.conf, assets/PDALIFE.bin) with empty files so the injector has no valid config to display — no banner, no toast. Works on any app that contains the PDALIFE injector artifacts; fails loudly if they are absent. |  |
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Keeps JNI_OnLoad running so all native methods are registered (no crash). NOPs the mprotect-based hook-installer functions and a JNI-calling background thread function so PDALIFE inline hooks are never installed. Replaces config assets with empty files — no banner, no toast. Works on any app that contains the PDALIFE injector artifacts; fails loudly if they are absent. |  |
 
 </details>
 
