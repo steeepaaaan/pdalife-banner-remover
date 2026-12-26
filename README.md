@@ -136,7 +136,7 @@ named `pdalife-banner-remover` per the template's naming guidance.
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show. Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent. |  |
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Keeps libPDALIFE.so's JNI_OnLoad running so the game's native methods are registered (no crash), but NOPs the mprotect-based hook-installer functions so the PDALIFE banner/toast inline hooks are never installed. Removes the dead config assets (assets/PDALIFE.conf, assets/PDALIFE.bin). Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent. |  |
 
 </details>
 
