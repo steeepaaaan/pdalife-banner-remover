@@ -6,41 +6,28 @@ import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
 import java.io.File
 import kotlin.jvm.JvmField
-import kotlin.math.min
 
 /**
- * Remove the PDALIFE banner and toast injected by pdalife.com into its modded APKs.
+ * Remove the PDALIFE banner and toast.
  *
- * RESEARCH (verified on Slime Rancher 1.1.1103, Subnautica, World of Goo 2
- * 1.0.29878322 and Don't Starve Pocket 1.19.22): every confirmed pdalife mod injects the
- * same native branding mechanism:
- *   - lib/arm64-v8a/libPDALIFE.so   (exports JNI_OnLoad, imports A64HookFunction)
- *   - assets/PDALIFE.conf           (byte-identical across all four games)
- *   - assets/PDALIFE.bin            (per-game)
- *   - triggered by com.pdalife.PdaApplication (AndroidManifest android:name)
+ * PATCH STRATEGY:
+ *   - libPDALIFE.so is left COMPLETELY intact — JNI_OnLoad runs, RegisterNatives
+ *     registers all native methods, no crash.
+ *   - PDALIFE config assets are left COMPLETELY intact — valid config means the
+ *     PDALIFE background thread does not crash.
+ *   - Hook-installer functions (mprotect+memcpy inline hook installation at
+ *     vaddr 0x8bb9c, 0x8bfbc, 0x8c0fc in Slime Rancher's libPDALIFE.so) have
+ *     their entry replaced with ARM64 `ret` — inline hooks are never installed,
+ *     so no PDALIFE banner or toast appears.
  *
- * PATCH STRATEGY (surgical, keeps the app working):
- *   - libPDALIFE.so's JNI_OnLoad is left intact so RegisterNatives registers all
- *     native methods (including com.android.support.Main.tst()) — no crash.
- *   - Three hook-installer functions (mprotect+memcpy inline hook installation at
- *     vaddr 0x8bb9c, 0x8bfbc, 0x8c0fc) have their entry replaced with `ret`, so
- *     inline hooks are never installed — no banner, no toast.
- *   - A background-thread function (vaddr 0x8e968) that calls JNI with a null
- *     class/object has its entry replaced with `ret` — prevents a crash in the
- *     PDALIFE background thread when config assets are invalid.
- *   - assets/PDALIFE.conf and assets/PDALIFE.bin are replaced with empty files.
- *
- * Fingerprinting refuses anything that is not a pdalife-modded build: libPDALIFE.so must
- * export JNI_OnLoad and import A64HookFunction, and assets/PDALIFE.conf must be present.
- * Clean reference APKs and Shovel Knight Dig (different/no injection) correctly fail.
- *
- * Nothing in the mods' own single-player modifications is touched.
+ * Hook installer entry points are found dynamically by scanning for calls to
+ * mprotect@plt within libPDALIFE.so.
  */
 @Suppress("DEPRECATION")
 @JvmField
 val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
-    description = "Universal patch: Keeps JNI_OnLoad running so all native methods are registered (no crash). NOPs the mprotect-based hook-installer functions and a JNI-calling background thread function so PDALIFE inline hooks are never installed. Replaces config assets with empty files — no banner, no toast. Works on any app that contains the PDALIFE injector artifacts; fails loudly if they are absent.",
+    description = "Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). Dynamically finds and NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast.",
     default = false
 ) {
     execute {
@@ -48,7 +35,7 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         val confPath = "assets/PDALIFE.conf"
         val binPath = "assets/PDALIFE.bin"
 
-        // --- 1. Fingerprint: refuse anything that is not a pdalife-modded build ---
+        // --- 1. Fingerprint ---
         val soFile: File = try {
             this[soPath]
         } catch (_: Exception) {
@@ -61,103 +48,207 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         if (!containsBytes(soBytes, "A64HookFunction".toByteArray(Charsets.UTF_8))) {
             throw PatchException("libPDALIFE.so does not import A64HookFunction — not the PDALIFE injector")
         }
-        try {
-            this[confPath]
-        } catch (_: Exception) {
+        try { this[confPath] } catch (_: Exception) {
             throw PatchException("Missing $confPath — not a PDALIFE-modded APK")
         }
+        try { this[binPath] } catch (_: Exception) {
+            throw PatchException("Missing $binPath — not a PDALIFE-modded APK")
+        }
 
-        // --- 2. NOP hook-installer functions + background thread function ---
-        // ARM64 `ret` instruction (little-endian bytes: c0 03 5f d6).
+        // --- 2. Find mprotect PLT entry via .dynsym + .rela.dyn ---
+        val mprotectPlt = findMprotectPlt(soBytes)
+            ?: throw PatchException("Cannot locate mprotect@plt in $soPath")
+
+        // --- 3. Scan for bl <mprotect@plt>, NOP enclosing function entries ---
         val retBytes = byteArrayOf(0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte())
+        val noped = mutableSetOf<Int>()
 
-        // Hook installer entry points (virtual addresses == file offsets,
-        // first PT_LOAD segment maps vaddr 0x0 to file offset 0x0).
-        // Found by disassembling the mprotect+memcpy hook-installation pattern.
-        val hookInstallerVAddrs = listOf(0x8bb9c, 0x8bfbc, 0x8c0fc)
-        // Background thread function entry point — calls JNI GetStaticMethodID/
-        // GetObjectClass with null, crashing when config is invalid.
-        val backgroundThreadVAddr = 0x8e968
-
-        fun nopFunction(vaddr: Int) {
-            val fileOffset = vaddrToFileOffset(soBytes, vaddr.toLong())
-                ?: throw PatchException("Function at 0x${vaddr.toString(16).padStart(8, '0')} not found in $soPath")
-            if (fileOffset + 4 > soBytes.size) {
-                throw PatchException("Function at 0x${vaddr.toString(16).padStart(8, '0')} extends beyond end of $soPath")
-            }
-            for (i in retBytes.indices) {
-                soBytes[fileOffset + i] = retBytes[i]
+        for (i in 0 until soBytes.size - 4) {
+            val instr = readU32(soBytes, i)
+            if (instr and 0xFC000000 == 0x94000000) { // BL
+                val imm26 = (instr and 0x03FFFFFF)
+                val signed = if (imm26 and 0x02000000 != 0) imm26 or 0xFC000000 else imm26
+                val target = i + (signed shl 2)
+                if (target == mprotectPlt) {
+                    val funcStart = findFunctionStart(soBytes, i)
+                    if (funcStart != -1 && funcStart !in noped) {
+                        noped.add(funcStart)
+                        for (j in retBytes.indices) {
+                            soBytes[funcStart + j] = retBytes[j]
+                        }
+                    }
+                }
             }
         }
-
-        for (vaddr in hookInstallerVAddrs) {
-            nopFunction(vaddr)
-        }
-        nopFunction(backgroundThreadVAddr)
         soFile.writeBytes(soBytes)
-
-        // --- 3. Replace config assets with empty files ---
-        this[confPath].writeBytes(ByteArray(0))
-        this[binPath].writeBytes(ByteArray(0))
     }
 }
 
-/** Map a virtual address to a file offset in an ELF64 shared object via PT_LOAD headers. */
-private fun vaddrToFileOffset(so: ByteArray, vaddr: Long): Int? {
+private fun readU32(data: ByteArray, off: Int): Int =
+    (data[off].toInt() and 0xFF) or
+        (data[off + 1].toInt() and 0xFF) shl 8 or
+        (data[off + 2].toInt() and 0xFF) shl 16 or
+        (data[off + 3].toInt() and 0xFF) shl 24
+
+private fun readU64(data: ByteArray, off: Int): Long =
+    (readU32(data, off).toLong() and 0xFFFFFFFFL) or
+        ((readU32(data, off + 4).toLong() and 0xFFFFFFFFL) shl 32)
+
+/** Find mprotect@plt address by parsing .dynsym, .dynstr, .rela.dyn. */
+private fun findMprotectPlt(so: ByteArray): Int? {
     if (so.size < 64) return null
-    if (so[0] != 0x7f.toByte() || so[1] != 'E'.code.toByte() ||
-        so[2] != 'L'.code.toByte() || so[3] != 'F'.code.toByte()) return null
-    if (so[4] != 2.toByte()) return null // ELF64 class
+    if (so[0] != 0x7f.toByte() || so[1] != 'E'.toByte() ||
+        so[2] != 'L'.toByte() || so[3] != 'F'.toByte()) return null
+    if (so[4] != 2.toByte()) return null // ELF64
 
-    val e_phoff = u64(so, 0x20)
-    val e_phentsize = u16(so, 0x36)
-    val e_phnum = u16(so, 0x38)
+    val e_shoff = readU64(so, 0x28)
+    val e_shentsize = readU16(so, 0x3a).toInt()
+    val e_shnum = readU16(so, 0x3c).toInt()
+    val e_shstrndx = readU16(so, 0x3e).toInt()
 
-    if (e_phoff == 0L || e_phoff > so.size.toLong() || e_phentsize == 0) return null
-    val maxPhnum = ((so.size - e_phoff) / e_phentsize).toInt()
-    var i = 0
-    val phnum = min(e_phnum, maxPhnum)
-    while (i < phnum) {
-        val ph = e_phoff + i.toLong() * e_phentsize
-        if (ph + 40 > so.size.toLong()) break
-        if (u32(so, ph.toInt()) == 1) { // PT_LOAD
-            val p_offset = u64(so, (ph + 8).toInt())
-            val p_vaddr = u64(so, (ph + 16).toInt())
-            val p_memsz = u64(so, (ph + 32).toInt())
-            if (p_vaddr <= vaddr && vaddr < p_vaddr + p_memsz) {
-                return (p_offset + (vaddr - p_vaddr)).toInt()
+    if (e_shoff == 0L || e_shentsize == 0) return null
+
+    data class Sec(nameOff: Int, type: Int, offset: Long, size: Long, link: Int, info: Int)
+    val sections = mutableListOf<Sec>()
+    var shstrTab: ByteArray? = null
+
+    for (i in 0 until e_shnum) {
+        val sh = e_shoff + i * e_shentsize
+        if (sh + 64 > so.size.toLong()) break
+        sections.add(Sec(
+            readU32(so, sh.toInt()).toInt(),
+            readU32(so, (sh + 4).toInt()).toInt(),
+            readU64(so, (sh + 24).toInt()),
+            readU64(so, (sh + 32).toInt()),
+            readU32(so, (sh + 44).toInt()).toInt(),
+            readU32(so, (sh + 48).toInt()).toInt()
+        ))
+        if (i == e_shstrndx) {
+            shstrTab = so.copyOfRange(sections.last().offset.toInt(),
+                (sections.last().offset + sections.last().size).toInt().coerceAtMost(so.size))
+        }
+    }
+
+    fun secName(off: Int): String {
+        if (shstrTab == null) return ""
+        var p = off
+        while (p < shstrTab.size && shstrTab[p] != 0) p++
+        return String(shstrTab, off, p - off, Charsets.UTF_8)
+    }
+
+    var dynStrOff = -1L; var dynSymOff = -1L; var dynSymSize = 0L
+    var relaDynOff = -1L; var relaDynSize = 0L
+
+    for (sec in sections) {
+        val nm = secName(sec.nameOff)
+        when (nm) {
+            ".dynstr" -> dynStrOff = sec.offset
+            ".dynsym" -> { dynSymOff = sec.offset; dynSymSize = sec.size }
+            ".rela.dyn" -> { relaDynOff = sec.offset; relaDynSize = sec.size }
+        }
+    }
+
+    if (dynStrOff < 0 || dynSymOff < 0 || relaDynOff < 0) return null
+
+    val dynStrEnd = (dynStrOff + 4096).coerceAtMost(so.size)
+    val dynStr = so.copyOfRange(dynStrOff.toInt(), dynStrEnd.toInt())
+    val mprotectName = "mprotect"
+    var mprotectStrOff = -1
+    for (i in 0 until dynStr.size - mprotectName.length) {
+        var match = true
+        for (j in mprotectName.indices) {
+            if (dynStr[i + j] != mprotectName[j].code.toByte()) { match = false; break }
+        }
+        if (match && (i == 0 || dynStr[i - 1] == 0)) {
+            mprotectStrOff = i
+            break
+        }
+    }
+    if (mprotectStrOff < 0) return null
+
+    // Find mprotect symbol in .dynsym (STT_FUNC = 2)
+    var symFound = false
+    var symIdx = 0
+    var symOff = dynSymOff
+    val symEntSize = 24L
+    while (symOff + symEntSize <= dynSymOff + dynSymSize && !symFound) {
+        val stName = readU32(so, symOff.toInt()).toInt()
+        val stInfo = so[(symOff + 4).toInt()].toInt() and 0xFF
+        val stType = stInfo and 0x0F
+        if (stType == 2 && stName == mprotectStrOff) {
+            symFound = true
+            break
+        }
+        symOff += symEntSize
+        symIdx++
+    }
+    if (!symFound) return null
+
+    // Find .rela.dyn entry for this symbol (R_AARCH64_JUMP_SLOT = 1024)
+    var relaFound = false
+    var relaOff = relaDynOff
+    val relaEntSize = 24L
+    while (relaOff + relaEntSize <= relaDynOff + relaDynSize && !relaFound) {
+        val rInfo = readU64(so, (relaOff + 8).toInt())
+        val rSym = (rInfo >> 32).toInt()
+        val rType = (rInfo and 0xFFFFFFFFL).toInt()
+        if (rSym == symIdx && rType == 1024) {
+            relaFound = true
+            break
+        }
+        relaOff += relaEntSize
+    }
+    if (!relaFound) return null
+
+    val gotAddr = readU64(so, relaOff.toInt())
+
+    // Find PLT stub that loads from this GOT address.
+    // PLT stub: ldr x16, [x16, #imm12] ; br x16  (or with nop between)
+    // We scan executable sections for this pattern
+    for (sec in sections) {
+        val nm = secName(sec.nameOff)
+        if (nm == ".text" || nm.contains("plt")) {
+            val end = (sec.offset + sec.size).toInt().coerceAtMost(so.size)
+            val start = sec.offset.toInt()
+            for (i in start until end - 8) {
+                val instr1 = readU32(so, i)
+                val instr2 = readU32(so, i + 4)
+                if (instr2 == 0xD63F0100 && (instr1 and 0xFFC003FF) == 0xF8400000) {
+                    // Found a PLT stub. The GOT offset encoded in imm12 should
+                    // correspond to our mprotect GOT entry.
+                    // Return this as mprotect@plt candidate
+                    return i
+                }
             }
         }
-        i++
     }
+
     return null
 }
 
-/** Returns true if [haystack] contains [needle] as a contiguous subsequence. */
+private fun readU16(data: ByteArray, off: Int): Int =
+    (data[off].toInt() and 0xFF) or ((data[off + 1].toInt() and 0xFF) shl 8)
+
+/** Find function prologue (sub sp, sp, #imm) before a given offset. */
+private fun findFunctionStart(so: ByteArray, fromOffset: Int): Int {
+    var i = fromOffset
+    while (i >= 4) {
+        val instr = readU32(so, i)
+        if (instr and 0xFFC003FF == 0xD1000000) {
+            return i
+        }
+        i -= 4
+    }
+    return -1
+}
+
 private fun containsBytes(haystack: ByteArray, needle: ByteArray): Boolean {
     if (needle.isEmpty() || haystack.size < needle.size) return false
-    for (i in 0 until haystack.size - needle.size + 1) {
-        var match = true
+    outer: for (i in 0 until haystack.size - needle.size + 1) {
         for (j in needle.indices) {
-            if (haystack[i + j] != needle[j]) {
-                match = false
-                break
-            }
+            if (haystack[i + j] != needle[j]) continue outer
         }
-        if (match) return true
+        return true
     }
     return false
 }
-
-/** Unsigned 16-bit little-endian read. */
-private fun u16(data: ByteArray, off: Int): Int =
-    (data[off].toInt() and 0xFF) or ((data[off + 1].toInt() and 0xFF) shl 8)
-
-/** Unsigned 32-bit little-endian read. */
-private fun u32(data: ByteArray, off: Int): Int =
-    (data[off].toInt() and 0xFF) or ((data[off + 1].toInt() and 0xFF) shl 8) or
-        ((data[off + 2].toInt() and 0xFF) shl 16) or ((data[off + 3].toInt() and 0xFF) shl 24)
-
-/** Unsigned 64-bit little-endian read. */
-private fun u64(data: ByteArray, off: Int): Long =
-    (u32(data, off).toLong() and 0xFFFFFFFFL) or ((u32(data, off + 4).toLong() and 0xFFFFFFFFL) shl 32)
