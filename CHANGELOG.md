@@ -1,3 +1,9 @@
+## [1.1.11](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.10...v1.1.11) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* restore plugin build, gate releases on classes.dex, fail loudly on missing pdalife artifacts ([9fe281c](https://github.com/steeepaaaan/pdalife-banner-remover/commit/9fe281cc51023a35721b2019e7fe9b19c18e0819))
+
 ## [1.1.10](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.9...v1.1.10) (2026-12-26)
 
 ### 🐛 Bug Fixes
