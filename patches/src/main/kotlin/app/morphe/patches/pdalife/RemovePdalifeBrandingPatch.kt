@@ -72,7 +72,7 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
             }
             // Verify this is a function prologue (sub sp, sp, #imm) before NOP-ing
             val instr = readU32(soBytes, fileOffset)
-            if ((instr and 0xFFC003FF) != 0xD1000000) {
+            if ((instr and 0xFFC003FF.toInt()) != 0xD1000000.toInt()) {
                 throw PatchException("Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} is not a function prologue — build ID mismatch")
             }
             for (j in retBytes.indices) {
@@ -110,7 +110,7 @@ private fun findBuildId(so: ByteArray): String? {
     if (e_shoff == 0L || e_shentsize == 0) return null
 
     // Parse section headers to find .note.gnu.build-id and .dynstr
-    data class Sec(nameOff: Int, type: Int, offset: Long, size: Long)
+    class Sec(val nameOff: Int, val type: Int, val offset: Long, val size: Long)
     val sections = mutableListOf<Sec>()
     var shstrTab: ByteArray? = null
 
