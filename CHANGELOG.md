@@ -1,3 +1,16 @@
+## [1.1.16](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.15...v1.1.16) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* add missing kotlin.math.min import ([3e80719](https://github.com/steeepaaaan/pdalife-banner-remover/commit/3e807198ef64d87ad62e811e983f297fad204c61))
+* build ID-based hook installer detection ([fd787fb](https://github.com/steeepaaaan/pdalife-banner-remover/commit/fd787fb8f426eb45b5141f31a445622763c44608))
+* dynamic hook installer detection via ELF parsing ([1b7b9af](https://github.com/steeepaaaan/pdalife-banner-remover/commit/1b7b9af6e76ae420c53c4a194f390dae47f22dba))
+* Kotlin compilation errors ([032418f](https://github.com/steeepaaaan/pdalife-banner-remover/commit/032418f7a6dbfdc9052b5c5b5e71cc4c68749672))
+* Kotlin compilation errors ([798ca21](https://github.com/steeepaaaan/pdalife-banner-remover/commit/798ca211ee3821ce84fd5770b102e1c235f10048))
+* Kotlin label syntax (use @ not :) ([9154fb6](https://github.com/steeepaaaan/pdalife-banner-remover/commit/9154fb6bff3cb4918d271c70ab9b9d3bba3a5b8d))
+* more Kotlin compilation errors ([4d49041](https://github.com/steeepaaaan/pdalife-banner-remover/commit/4d49041497bfecd5e64342ffe0af445d1603023e))
+* remaining Kotlin compilation errors ([a8c032f](https://github.com/steeepaaaan/pdalife-banner-remover/commit/a8c032f6234208f56c2f5b35dbfb47bd559940a2))
+
 ## [1.1.15](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.14...v1.1.15) (2026-12-26)
 
 ### 🐛 Bug Fixes

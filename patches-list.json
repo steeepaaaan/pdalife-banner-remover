@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.1.15",
+  "version": "1.1.16",
   "patches": [
     {
       "name": "Remove PDALIFE banner and toast",
-      "description": "Universal patch: Keeps JNI_OnLoad running so all native methods are registered (no crash). NOPs the mprotect-based hook-installer functions and a JNI-calling background thread function so PDALIFE inline hooks are never installed. Replaces config assets with empty files — no banner, no toast. Works on any app that contains the PDALIFE injector artifacts; fails loudly if they are absent.",
+      "description": "Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so build ID.",
       "default": false,
       "category": null,
       "compatiblePackages": null,
