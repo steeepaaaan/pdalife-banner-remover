@@ -1,3 +1,9 @@
+## [1.1.8](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.7...v1.1.8) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* add build status note to README ([01e6744](https://github.com/steeepaaaan/pdalife-banner-remover/commit/01e674455e68f81dc4b7c5ac12c9f365c3d25b77))
+
 ## [1.1.7](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.6...v1.1.7) (2026-12-26)
 
 ### 🐛 Bug Fixes
