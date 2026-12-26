@@ -3,5 +3,6 @@
   "description": "## [1.1.10](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.9...v1.1.10) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* add successCmd to reinstate name field in patches-bundle.json after release ([534f350](https://github.com/steeepaaaan/pdalife-banner-remover/commit/534f3502447cfef7f93d1c99fef79b063d2b44eb))",
   "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.10/patches-1.1.10.mpp",
   "signature_download_url": "",
-  "version": "1.1.10"
+  "version": "1.1.10",
+  "name": "PDALIFE Banner Remover"
 }
