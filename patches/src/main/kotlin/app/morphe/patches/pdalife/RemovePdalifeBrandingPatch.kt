@@ -81,13 +81,13 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         // and the app does not crash.
         //
         // Hook installer entry points (virtual addresses in libPDALIFE.so), found
-        // by disassembling the mprotect+memcpy pattern:
+        // by disassembling the mprotect+memcpy pattern.
         val hookInstallerVAddrs = listOf(0x8bb9c, 0x8bfbc, 0x8c0fc)
-        // ARM64 `ret` instruction.
-        val retInstr = 0xd65f03c0.toByte()
+        // ARM64 `ret` instruction (little-endian bytes: c0 03 5f d6).
+        val retBytes = byteArrayOf(0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte())
 
         for (vaddr in hookInstallerVAddrs) {
-            val fileOffset = vaddrToFileOffset(soBytes, vaddr)
+            val fileOffset = vaddrToFileOffset(soBytes, vaddr.toLong())
                 ?: throw PatchException(
                     "Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} not found in $soPath"
                 )
@@ -96,10 +96,9 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
                     "Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} extends beyond end of $soPath"
                 )
             }
-            soBytes[fileOffset] = retInstr
-            soBytes[fileOffset + 1] = (retInstr shr 8 and 0xff).toByte()
-            soBytes[fileOffset + 2] = (retInstr shr 16 and 0xff).toByte()
-            soBytes[fileOffset + 3] = (retInstr shr 24 and 0xff).toByte()
+            for (i in retBytes.indices) {
+                soBytes[fileOffset + i] = retBytes[i]
+            }
         }
         soFile.writeBytes(soBytes)
 
