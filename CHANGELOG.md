@@ -1,3 +1,9 @@
+## [1.1.17](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.16...v1.1.17) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* build ID extraction via direct note scanning ([689aa8e](https://github.com/steeepaaaan/pdalife-banner-remover/commit/689aa8e7b5d9e050701886728b6adaea3d41a049))
+
 ## [1.1.16](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.15...v1.1.16) (2026-12-26)
 
 ### 🐛 Bug Fixes
