@@ -25,7 +25,7 @@ manifest components beyond `PdaApplication`, so the patch works on the native in
 
 | Patch | Type | Target | Mechanism | Default |
 |-------|------|--------|-----------|---------|
-| Remove PDALIFE banner and toast | `rawResourcePatch` | `lib/arm64-v8a/libPDALIFE.so` + `assets/PDALIFE.conf/.bin` | Neutralizes `JNI_OnLoad` so it returns `JNI_VERSION_1_4` immediately (no hooks installed) and deletes the dead config assets. The `.so` stays in the APK so `System.loadLibrary("PDALIFE")` still resolves (no `UnsatisfiedLinkError`). | **Yes** |
+| Remove PDALIFE banner and toast | `rawResourcePatch` | `lib/arm64-v8a/libPDALIFE.so` + `assets/PDALIFE.conf/.bin` | Neutralizes `JNI_OnLoad` so it returns `JNI_VERSION_1_4` immediately (no hooks installed) and deletes the dead config assets. The `.so` stays in the APK so `System.loadLibrary("PDALIFE")` still resolves (no `UnsatisfiedLinkError`). | **No** |
 
 The `JNI_OnLoad` file offset differs per build, so it is located at patch time through the ELF
 dynamic symbol table (`JNI_OnLoad` is an exported dynamic symbol) — not at a hard-coded offset.
@@ -84,7 +84,7 @@ disassembles to the immediate-return sequence).
      (e.g. SAI). Morphe Manager patches plain APKs only.
    - **World of Goo 2:** patch `World-of-Goo-2-v1-0-29878322-patched-pdalife.apk` directly.
    - **Don't Starve Pocket:** patch `Dont-Starve-Pocket-v1-19-22-mod-pdalife.apk` directly.
-4. Patch and install. The patch is enabled by default.
+4. Patch and install. The patch is disabled by default (Morphe Manager forces universal patches off) — tick it in Morphe Manager.
 5. Do **not** also enable the old "Remove PDALIFE Application from manifest" patch — removing
    `android:name` prevents `libPDALIFE.so` from being loaded and causes `UnsatisfiedLinkError` for
    native `onCreate` methods.

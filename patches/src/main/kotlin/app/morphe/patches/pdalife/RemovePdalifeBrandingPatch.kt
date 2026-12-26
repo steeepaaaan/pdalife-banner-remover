@@ -41,7 +41,7 @@ import kotlin.math.min
 val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
     description = "Universal patch: Neutralizes the PDALIFE native injector (JNI_OnLoad in libPDALIFE.so) and removes its encrypted config assets (assets/PDALIFE.conf, assets/PDALIFE.bin), so the PDALIFE banner and toast never show. Works on any app that contains the PDALIFE injector; fails loudly if the artifacts are absent.",
-    default = true
+    default = false
 ) {
     execute {
         val soPath = "lib/arm64-v8a/libPDALIFE.so"
@@ -49,8 +49,13 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         val binPath = "assets/PDALIFE.bin"
 
         // --- 1. Fingerprint: refuse anything that is not a pdalife-modded build ---
-        //    this[path] throws if the entry does not exist (loud failure = self-test).
-        val soFile: File = this[soPath]
+        // this[path] throws when the entry is absent; re-throw as PatchException so
+        // Morphe Manager names the missing file instead of surfacing a raw error.
+        val soFile: File = try {
+            this[soPath]
+        } catch (_: Exception) {
+            throw PatchException("Missing $soPath — not a PDALIFE-modded APK")
+        }
         val soBytes = soFile.readBytes()
         if (!containsBytes(soBytes, "JNI_OnLoad".toByteArray(Charsets.UTF_8))) {
             throw PatchException("libPDALIFE.so does not export JNI_OnLoad — not the PDALIFE injector")
@@ -58,8 +63,12 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         if (!containsBytes(soBytes, "A64HookFunction".toByteArray(Charsets.UTF_8))) {
             throw PatchException("libPDALIFE.so does not import A64HookFunction — not the PDALIFE injector")
         }
-        // assets/PDALIFE.conf must exist; this[confPath] throws if absent.
-        this[confPath]
+        // assets/PDALIFE.conf must exist; name it if missing.
+        try {
+            this[confPath]
+        } catch (_: Exception) {
+            throw PatchException("Missing $confPath — not a PDALIFE-modded APK")
+        }
 
         // --- 2. Neutralize JNI_OnLoad: return JNI_VERSION_1_4 immediately ---
         //    movz w0, #0x4 ; movk w0, #0x1, lsl #16 ; ret   =>   w0 = 0x00010004 = JNI_VERSION_1_4

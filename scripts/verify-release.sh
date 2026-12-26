@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+#
+# verify-release.sh <mod APK> <clean APK>
+#
+# Verifies one PDALIFE Banner Remover release end to end, without any manual
+# repacking. Exits non-zero on the first failure.
+#
+#   1. Waits for the release GitHub Action for the current commit.
+#   2. Pulls, reads the version from patches-bundle.json, downloads the
+#      release .mpp from the GitHub release.
+#   3. Checks the bundle has classes.dex and Name/Version in MANIFEST.MF.
+#   4. Runs the Morphe desktop tool (Java 21, v2.8.0) to list and patch.
+#   5. Requires a successful patch and verifies out.apk: only the 12 JNI_OnLoad
+#      bytes changed, PDALIFE assets gone.
+#   6. Patches the clean APK: it must fail and name what is missing.
+#
+# Kept out of git: everything under work/.
+
+set -euo pipefail
+
+if [ "$#" -ne 2 ]; then
+    echo "usage: $0 <mod APK> <clean APK>" >&2
+    exit 2
+fi
+
+MOD_APK="$1"
+CLEAN_APK="$2"
+PATCH_NAME="Remove PDALIFE banner and toast"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK_DIR="$ROOT_DIR/work/release"
+DESKTOP_JAR="$WORK_DIR/mophe-desktop-2.8.0-all.jar"
+DESKTOP_URL="https://github.com/MorpheApp/morphe-desktop/releases/download/v2.8.0/mophe-desktop-2.8.0-all.jar"
+# 12-byte ARM64 "return JNI_VERSION_1_4" snippet written at JNI_OnLoad.
+EXPECTED_JNI_BYTES='800080522000a072c0035fd6'
+
+mkdir -p "$WORK_DIR"
+
+# --- 1. Wait for the release Action for this commit -----------------------
+# Read the SHA before pulling: the release bot adds its own commits afterwards.
+HEAD_SHA="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+echo "==> waiting for release Action on commit $HEAD_SHA"
+RUN_ID=""
+for i in $(seq 1 30); do
+    RUN_ID="$(gh run list --commit "$HEAD_SHA" --json number,status -q \
+        '.[] | select(.status=="completed") | .number' 2>/dev/null | head -n 1)" && break
+    sleep 10
+done
+if [ -n "$RUN_ID" ]; then
+    echo "==> watching run $RUN_ID"
+    gh run watch "$RUN_ID" --exit-status || exit 1
+else
+    echo "==> no completed release run found yet; continuing anyway"
+fi
+
+# --- 2. Pull and download the release bundle ------------------------------
+git -C "$ROOT_DIR" pull --ff-only
+VERSION="$(jq -r '.version' "$ROOT_DIR/patches-bundle.json")"
+echo "==> release version: $VERSION"
+rm -f "$WORK_DIR"/patches-*.mpp
+gh release download "v${VERSION}" --pattern '*.mpp' --dir "$WORK_DIR"
+MPP="$WORK_DIR/patches-${VERSION}.mpp"
+[ -f "$MPP" ] || { echo "FATAL: $MPP not found in release v${VERSION}" >&2; exit 1; }
+
+# --- 3. Bundle must contain classes.dex, Name and Version -----------------
+if ! unzip -l "$MPP" | grep -q 'classes\.dex'; then
+    echo "FATAL: $MPP is missing the classes.dex entry" >&2; exit 1
+fi
+MANIFEST="$(unzip -p "$MPP" META-INF/MANIFEST.MF)"
+grep -Eq '^Name:' <<<"$MANIFEST" || { echo "FATAL: MANIFEST.MF is missing Name" >&2; exit 1; }
+grep -Eq '^Version:' <<<"$MANIFEST" || { echo "FATAL: MANIFEST.MF is missing Version" >&2; exit 1; }
+echo "==> bundle OK: classes.dex, Name and Version present"
+
+# --- 4. Morphe desktop tool: list and patch the mod APK -------------------
+JAVA_VER="$(java -version 2>&1 | head -n 1 || true)
+case "$JAVA_VER" in
+    *17.* ) echo "warning: $JAVA_VER - the desktop tool jar targets Java 21" >&2 ;;
+esac
+if [ ! -f "$DESKTOP_JAR" ]; then
+    echo "==> downloading Morphe desktop tool v2.8.0"
+    curl -fsSL -o "$DESKTOP_JAR.part" "$DESKTOP_URL" \
+        && mv "$DESKTOP_JAR.part" "$DESKTOP_JAR" \
+        || { echo "FATAL: could not download $DESKTOP_URL" >&2; exit 1; }
+fi
+echo "==> listing patches in bundle"
+java -jar "$DESKTOP_JAR" list-patches --patches "$MPP" -u
+echo "==> patching mod APK"
+java -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
+    -r "$WORK_DIR/result.json" -o "$WORK_DIR/out.apk" "$MOD_APK"
+
+# --- 5. Patch succeeded; only the 12 JNI_OnLoad bytes changed -------------
+if ! jq -e '.success == true' "$WORK_DIR/result.json" >/dev/null; then
+    echo "FATAL: patch did not succeed: $(cat "$WORK_DIR/result.json")" >&2; exit 1
+fi
+echo "==> mod APK patched successfully"
+
+LIB_DIFF_DIR="$WORK_DIR/libdiff"
+rm -rf "$LIB_DIFF_DIR"; mkdir -p "$LIB_DIFF_DIR/mod" "$LIB_DIFF_DIR/out"
+unzip -o -q "$MOD_APK" -d "$LIB_DIFF_DIR/mod" 'lib/arm64-v8a/libPDALIFE.so' 2>/dev/null || true
+unzip -o -q "$WORK_DIR/out.apk" -d "$LIB_DIFF_DIR/out" 'lib/arm64-v8a/libPDALIFE.so' 2>/dev/null || true
+MOD_SO="$LIB_DIFF_DIR/mod/lib/arm64-v8a/libPDALIFE.so"
+OUT_SO="$LIB_DIFF_DIR/out/lib/arm64-v8a/libPDALIFE.so"
+if [ ! -f "$MOD_SO" ] || [ ! -f "$OUT_SO" ]; then
+    echo "FATAL: libPDALIFE.so missing from mod or patched APK" >&2; exit 1
+fi
+
+# JNI_OnLoad file offset from the dynamic symbol table of the patched library.
+OFFSET="$(readelf -W --dyn-syms "$OUT_SO" | awk '$NF == "JNI_OnLoad" {print strtonum("0x" $2); exit}')"
+if [ -z "$OFFSET" ]; then
+    echo "FATAL: JNI_OnLoad symbol not found in patched libPDALIFE.so" >&2; exit 1
+fi
+ACTUAL="$(od -A n -t x1 -j "$OFFSET" -N 12 "$OUT_SO" | tr -d ' \n')"
+if [ "$ACTUAL" != "$EXPECTED_JNI_BYTES" ]; then
+    echo "FATAL: bytes at JNI_OnLoad offset $OFFSET are $ACTUAL, expected $EXPECTED_JNI_BYTES" >&2; exit 1
+fi
+
+bad=0
+while IFS= read -r num; do
+    [ -n "$num" ] || continue
+    off=$((num - 1))
+    if [ "$off" -lt "$OFFSET" ] || [ "$off" -ge $((OFFSET + 12)) ]; then
+        echo "FATAL: unexpected library byte changed at offset $off" >&2; bad=1
+    fi
+done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
+[ "$bad" -eq 0 ] || exit 1
+
+if unzip -l "$WORK_DIR/out.apk" | grep -Eq 'assets/(PDALIFE\.conf|PDALIFE\.bin)'; then
+    echo "FATAL: PDALIFE assets still present in patched APK" >&2; exit 1
+fi
+echo "==> library: only the 12 JNI_OnLoad bytes changed; PDALIFE assets removed"
+
+# --- 6. Clean APK must fail and name what is missing ----------------------
+rm -f "$WORK_DIR/clean-result.json"
+set +e
+java -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
+    -r "$WORK_DIR/clean-result.json" -o "$WORK_DIR/clean-out.apk" "$CLEAN_APK" \
+    >"$WORK_DIR/clean-patch.log" 2>&1
+RC=$?
+set -e
+if [ "$RC" -eq 0 ]; then
+    echo "FATAL: clean APK patch unexpectedly succeeded" >&2; exit 1
+fi
+if [ -f "$WORK_DIR/clean-result.json" ]; then
+    grep -qiE 'missing|libPDALIFE\.so|PDALIFE\.conf' "$WORK_DIR/clean-result.json" \
+        || { echo "FATAL: result.json does not name the missing artifact" >&2; cat "$WORK_DIR/clean-result.json" >&2; exit 1; }
+else
+    grep -qiE 'missing|libPDALIFE\.so|PDALIFE\.conf' "$WORK_DIR/clean-patch.log" \
+        || { echo "FATAL: clean APK failure did not name the missing artifact:" >&2; cat "$WORK_DIR/clean-patch.log" >&2; exit 1; }
+fi
+echo "==> clean APK correctly rejected:"
+if [ -f "$WORK_DIR/clean-result.json" ]; then cat "$WORK_DIR/clean-result.json"; else cat "$WORK_DIR/clean-patch.log"; fi
+
+echo "==> release v${VERSION} verified OK"
+exit 0
