@@ -1,3 +1,9 @@
+## [1.1.12](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.11...v1.1.12) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* minimal patch — keep libPDALIFE.so intact, remove only config assets ([665c58c](https://github.com/steeepaaaan/pdalife-banner-remover/commit/665c58c7078a00a417508c58974c48a537d6cb33))
+
 ## [1.1.11](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.10...v1.1.11) (2026-12-26)
 
 ### 🐛 Bug Fixes
