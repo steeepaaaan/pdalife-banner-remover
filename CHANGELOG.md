@@ -1,3 +1,9 @@
+## [1.1.15](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.14...v1.1.15) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* verify-release.sh: use unzip -p for asset existence check ([fefaadc](https://github.com/steeepaaaan/pdalife-banner-remover/commit/fefaadc341631d964767638b347956c6ea1e1d13))
+
 ## [1.1.14](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.13...v1.1.14) (2026-12-26)
 
 ### 🐛 Bug Fixes

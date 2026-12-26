@@ -129,7 +129,7 @@ GPLv3 with the Morphe extra condition: do not name a derivative work "Morphe". T
 named `pdalife-banner-remover` per the template's naming guidance.
 
 <!-- PATCHES_START -->
-> **[v1.1.14](https://github.com/steeepaaaan/pdalife-banner-remover/releases/tag/v1.1.14)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.1.15](https://github.com/steeepaaaan/pdalife-banner-remover/releases/tag/v1.1.15)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
 <details open>
 <summary>🌐 Universal&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
