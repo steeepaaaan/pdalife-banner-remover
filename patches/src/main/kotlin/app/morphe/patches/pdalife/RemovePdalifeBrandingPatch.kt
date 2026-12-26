@@ -148,10 +148,10 @@ private fun findBuildId(so: ByteArray): String? {
             if (noteType != 3) return null // NT_GNU_BUILD_ID = 3
             var nameOffset = 12
             var nameEnd = nameOffset + namesz
-            var descEnd = nameEnd + ((descsz + 3) and 0xFFFFFFFC)
+            var descEnd = nameEnd + ((descsz + 3) and 0xFFFFFFFC.toInt())
             if (descEnd > noteData.size) return null
             val buildIdBytes = noteData.copyOfRange(nameEnd, descEnd)
-            return buildIdBytes.joinToString("") { "%02x".format(it and 0xFF) }
+            return buildIdBytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
         }
     }
     return null
