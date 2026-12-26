@@ -97,61 +97,30 @@ private val HOOK_INSTALLER_OFFSETS: Map<String, List<Int>> = mapOf(
     "8640cc2312125e48aabc7b1b02a6ed9aa2053cc8" to listOf(0x8c09c, 0x8c4bc, 0x8d568),
 )
 
-/** Read the .note.gnu.build-id from an ELF64 shared object. */
+/** Read the .note.gnu.build-id from an ELF64 shared object by scanning for the
+ *  note header pattern (namesz=4, descsz=20, type=3, name="GNU\0"). */
 private fun findBuildId(so: ByteArray): String? {
     if (so.size < 64) return null
     if (so[0] != 0x7f.toByte() || so[1] != 'E'.toByte() ||
         so[2] != 'L'.toByte() || so[3] != 'F'.toByte()) return null
     if (so[4] != 2.toByte()) return null // ELF64
 
-    val e_shoff = readU64(so, 0x28)
-    val e_shentsize = readU16(so, 0x3a).toInt()
-    val e_shnum = readU16(so, 0x3c).toInt()
-    val e_shstrndx = readU16(so, 0x3e).toInt()
-    if (e_shoff == 0L || e_shentsize == 0) return null
-
-    // Parse section headers to find .note.gnu.build-id and .dynstr
-    class Sec(val nameOff: Int, val type: Int, val offset: Long, val size: Long)
-    val sections = mutableListOf<Sec>()
-    var shstrTab: ByteArray? = null
-
-    for (i in 0 until e_shnum) {
-        val sh = e_shoff + i.toLong() * e_shentsize
-        if (sh + 64 > so.size.toLong()) break
-        sections.add(Sec(
-            readU32(so, sh.toInt()).toInt(),
-            readU32(so, (sh + 4).toInt()).toInt(),
-            readU64(so, (sh + 24).toInt()),
-            readU64(so, (sh + 32).toInt())
-        ))
-        if (i == e_shstrndx) {
-            val s = sections.last()
-            shstrTab = so.copyOfRange(s.offset.toInt(), (s.offset + s.size).toInt().coerceAtMost(so.size))
-        }
-    }
-
-    fun secName(off: Int): String {
-        if (shstrTab == null) return ""
-        var p = off
-        while (p < shstrTab.size && shstrTab[p].toInt() != 0) p++
-        return String(shstrTab, off, p - off, Charsets.UTF_8)
-    }
-
-    // Find .note.gnu.build-id
-    for (sec in sections) {
-        if (secName(sec.nameOff) == ".note.gnu.build-id") {
-            val noteData = so.copyOfRange(sec.offset.toInt(), (sec.offset + sec.size).toInt().coerceAtMost(so.size))
-            // Note header: namesz(4) descsz(4) type(4) name("GNU\0") desc(build ID bytes)
-            if (noteData.size < 16) return null
-            val namesz = readU32(noteData, 0).toInt()
-            val descsz = readU32(noteData, 4).toInt()
-            val noteType = readU32(noteData, 8).toInt()
-            if (noteType != 3) return null // NT_GNU_BUILD_ID = 3
-            var nameOffset = 12
-            var nameEnd = nameOffset + namesz
-            var descEnd = nameEnd + ((descsz + 3) and 0xFFFFFFFC.toInt())
-            if (descEnd > noteData.size) return null
-            val buildIdBytes = noteData.copyOfRange(nameEnd, descEnd)
+    // Scan for .note.gnu.build-id note header:
+    // namesz(4)=4, descsz(4)=20, type(4)=3, name(4)="GNU\0", desc(20)=build ID
+    for (i in 0 until so.size - 20) {
+        val namesz = readU32(so, i)
+        val descsz = readU32(so, i + 4)
+        val noteType = readU32(so, i + 8)
+        if (namesz == 4 && descsz == 20 && noteType == 3) {
+            val nameOffset = i + 12
+            if (nameOffset + 4 > so.size) continue
+            if (so[nameOffset] != 0x47.toByte() || // 'G'
+                so[nameOffset + 1] != 0x4E.toByte() || // 'N'
+                so[nameOffset + 2] != 0x55.toByte() || // 'U'
+                so[nameOffset + 3] != 0x00.toByte()) continue // '\0'
+            val descOffset = nameOffset + 4
+            if (descOffset + 20 > so.size) continue
+            val buildIdBytes = so.copyOfRange(descOffset, descOffset + 20)
             return buildIdBytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
         }
     }
