@@ -1,3 +1,9 @@
+## [1.1.10](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.9...v1.1.10) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* add successCmd to reinstate name field in patches-bundle.json after release ([534f350](https://github.com/steeepaaaan/pdalife-banner-remover/commit/534f3502447cfef7f93d1c99fef79b063d2b44eb))
+
 ## [1.1.9](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.8...v1.1.9) (2026-12-26)
 
 ### 🐛 Bug Fixes
