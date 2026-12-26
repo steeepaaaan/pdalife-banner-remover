@@ -47,7 +47,8 @@
         "prepareCmd": "./gradlew generatePatchesList -Pversion=${nextRelease.version} \
           && jq '.version=\"${nextRelease.version}\"' patches-list.json > patches-list.json.tmp && mv patches-list.json.tmp patches-list.json \
           && python3 .github/scripts/generate_patches_readme.py $GITHUB_REPOSITORY $GITHUB_REF_NAME patches-list.json README.md",
-        "publishCmd": "jq '. + {name: \"PDALIFE Banner Remover\"}' patches-bundle.json > patches-bundle.json.tmp && mv patches-bundle.json.tmp patches-bundle.json"
+        "publishCmd": "jq '. + {name: \"PDALIFE Banner Remover\"}' patches-bundle.json > patches-bundle.json.tmp && mv patches-bundle.json.tmp patches-bundle.json",
+        "successCmd": "git config user.name 'github-actions[bot]' && git config user.email 'github-actions[bot]@users.noreply.github.com' && jq '. + {name: \"PDALIFE Banner Remover\"}' patches-bundle.json > patches-bundle.json.tmp && mv patches-bundle.json.tmp patches-bundle.json && git add patches-bundle.json && git commit -m 'chore: add name field to patches-bundle.json [skip ci]' && git push origin main"
       }
     ],
     [
