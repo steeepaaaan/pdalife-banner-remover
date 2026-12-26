@@ -103,7 +103,7 @@ echo "==> patching mod APK"
 "$JAVA_CMD" -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
     -r "$WORK_DIR/result.json" -o "$WORK_DIR/out.apk" "$MOD_APK"
 
-# --- 5. Patch succeeded; only the 12 JNI_OnLoad bytes changed -------------
+# --- 5. Patch succeeded; hook installers NOP'd, only those bytes changed -----
 if ! jq -e '.success == true' "$WORK_DIR/result.json" >/dev/null; then
     echo "FATAL: patch did not succeed: $(cat "$WORK_DIR/result.json")" >&2; exit 1
 fi
@@ -119,20 +119,31 @@ if [ ! -f "$MOD_SO" ] || [ ! -f "$OUT_SO" ]; then
     echo "FATAL: libPDALIFE.so missing from mod or patched APK" >&2; exit 1
 fi
 
-# JNI_OnLoad file offset from the dynamic symbol table of the patched library.
-OFFSET_HEX="$(readelf -W --dyn-syms "$OUT_SO" | awk '$NF == "JNI_OnLoad" && !seen {print $2; seen=1}')"
-[ -n "$OFFSET_HEX" ] || { echo "FATAL: JNI_OnLoad symbol not found in patched libPDALIFE.so" >&2; exit 1; }
-OFFSET=$((16#$OFFSET_HEX))
-ACTUAL="$(od -A n -t x1 -j "$OFFSET" -N 12 "$OUT_SO" | tr -d ' \n')"
-if [ "$ACTUAL" != "$EXPECTED_JNI_BYTES" ]; then
-    echo "FATAL: bytes at JNI_OnLoad offset $OFFSET are $ACTUAL, expected $EXPECTED_JNI_BYTES" >&2; exit 1
-fi
+# Hook-installer entry points (virtual addresses == file offsets, since the first
+# PT_LOAD segment maps vaddr 0x0 to file offset 0x0). Each must start with `ret`
+# (ARM64: c0 03 5f d6).
+RET_BYTES="c0035fd6"
+for hv in 8bb9c 8bfbc 8c0fc; do
+    fo=$((16#$hv))
+    actual="$(od -A n -t x1 -j "$fo" -N 4 "$OUT_SO" | tr -d ' \n')"
+    if [ "$actual" != "$RET_BYTES" ]; then
+        echo "FATAL: hook installer at 0x$hv (file offset $fo) bytes are $actual, expected $RET_BYTES (ret)" >&2; exit 1
+    fi
+done
 
+# Verify NO other bytes changed in the library.
 bad=0
 while IFS= read -r num; do
     [ -n "$num" ] || continue
     off=$((num - 1))
-    if [ "$off" -lt "$OFFSET" ] || [ "$off" -ge $((OFFSET + 12)) ]; then
+    is_hook=0
+    for hv in 8bb9c 8bfbc 8c0fc; do
+        fo=$((16#$hv))
+        if [ $off -ge $fo ] && [ $off -lt $((fo + 4)) ]; then
+            is_hook=1; break
+        fi
+    done
+    if [ $is_hook -eq 0 ]; then
         echo "FATAL: unexpected library byte changed at offset $off" >&2; bad=1
     fi
 done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
@@ -141,7 +152,7 @@ done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
 if unzip -l "$WORK_DIR/out.apk" | grep -Eq 'assets/(PDALIFE\.conf|PDALIFE\.bin)'; then
     echo "FATAL: PDALIFE assets still present in patched APK" >&2; exit 1
 fi
-echo "==> library: only the 12 JNI_OnLoad bytes changed; PDALIFE assets removed"
+echo "==> library: hook installers NOP'd with ret; no other .so changes; PDALIFE assets removed"
 
 # --- 6. Clean APK must fail and name what is missing ----------------------
 rm -f "$WORK_DIR/clean-result.json"
