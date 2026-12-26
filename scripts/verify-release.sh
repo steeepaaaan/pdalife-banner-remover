@@ -28,8 +28,8 @@ CLEAN_APK="$2"
 PATCH_NAME="Remove PDALIFE banner and toast"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK_DIR="$ROOT_DIR/work/release"
-DESKTOP_JAR="$WORK_DIR/mophe-desktop-2.8.0-all.jar"
-DESKTOP_URL="https://github.com/MorpheApp/morphe-desktop/releases/download/v2.8.0/mophe-desktop-2.8.0-all.jar"
+DESKTOP_JAR="$WORK_DIR/morphe-desktop-2.8.0-all.jar"
+DESKTOP_URL="https://github.com/MorpheApp/morphe-desktop/releases/download/v2.8.0/morphe-desktop-2.8.0-all.jar"
 # 12-byte ARM64 "return JNI_VERSION_1_4" snippet written at JNI_OnLoad.
 EXPECTED_JNI_BYTES='800080522000a072c0035fd6'
 
@@ -81,10 +81,16 @@ grep -Eq '^Version:' <<<"$MANIFEST" || { echo "FATAL: MANIFEST.MF is missing Ver
 echo "==> bundle OK: classes.dex, Name and Version present"
 
 # --- 4. Morphe desktop tool: list and patch the mod APK -------------------
-JAVA_VER="$(java -version 2>&1 | head -n 1 || true)
-case "$JAVA_VER" in
-    *17.* ) echo "warning: $JAVA_VER - the desktop tool jar targets Java 21" >&2 ;;
-esac
+# The Morphe desktop tool jar requires Java 21 (class file version 65).
+JAVA_CMD=java
+java_major="$(java -version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | cut -d. -f1)"
+if [ -n "$java_major" ] && [ "$java_major" -lt 21 ]; then
+    for cand in /data/user/0/ai.antigem/files/usr/lib/jvm/java-21-openjdk/bin/java \
+                /usr/lib/jvm/java-21-openjdk/bin/java /usr/lib/jvm/jdk-21/bin/java; do
+        [ -x "$cand" ] && { JAVA_CMD="$cand"; break; }
+    done
+    echo "==> using $JAVA_CMD (system java is $java_major, desktop tool needs Java 21)"
+fi
 if [ ! -f "$DESKTOP_JAR" ]; then
     echo "==> downloading Morphe desktop tool v2.8.0"
     curl -fsSL -o "$DESKTOP_JAR.part" "$DESKTOP_URL" \
@@ -92,9 +98,9 @@ if [ ! -f "$DESKTOP_JAR" ]; then
         || { echo "FATAL: could not download $DESKTOP_URL" >&2; exit 1; }
 fi
 echo "==> listing patches in bundle"
-java -jar "$DESKTOP_JAR" list-patches --patches "$MPP" -u
+"$JAVA_CMD" -jar "$DESKTOP_JAR" list-patches --patches "$MPP" -u
 echo "==> patching mod APK"
-java -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
+"$JAVA_CMD" -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
     -r "$WORK_DIR/result.json" -o "$WORK_DIR/out.apk" "$MOD_APK"
 
 # --- 5. Patch succeeded; only the 12 JNI_OnLoad bytes changed -------------
@@ -114,10 +120,9 @@ if [ ! -f "$MOD_SO" ] || [ ! -f "$OUT_SO" ]; then
 fi
 
 # JNI_OnLoad file offset from the dynamic symbol table of the patched library.
-OFFSET="$(readelf -W --dyn-syms "$OUT_SO" | awk '$NF == "JNI_OnLoad" {print strtonum("0x" $2); exit}')"
-if [ -z "$OFFSET" ]; then
-    echo "FATAL: JNI_OnLoad symbol not found in patched libPDALIFE.so" >&2; exit 1
-fi
+OFFSET_HEX="$(readelf -W --dyn-syms "$OUT_SO" | awk '$NF == "JNI_OnLoad" && !seen {print $2; seen=1}')"
+[ -n "$OFFSET_HEX" ] || { echo "FATAL: JNI_OnLoad symbol not found in patched libPDALIFE.so" >&2; exit 1; }
+OFFSET=$((16#$OFFSET_HEX))
 ACTUAL="$(od -A n -t x1 -j "$OFFSET" -N 12 "$OUT_SO" | tr -d ' \n')"
 if [ "$ACTUAL" != "$EXPECTED_JNI_BYTES" ]; then
     echo "FATAL: bytes at JNI_OnLoad offset $OFFSET are $ACTUAL, expected $EXPECTED_JNI_BYTES" >&2; exit 1
@@ -141,7 +146,7 @@ echo "==> library: only the 12 JNI_OnLoad bytes changed; PDALIFE assets removed"
 # --- 6. Clean APK must fail and name what is missing ----------------------
 rm -f "$WORK_DIR/clean-result.json"
 set +e
-java -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
+"$JAVA_CMD" -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
     -r "$WORK_DIR/clean-result.json" -o "$WORK_DIR/clean-out.apk" "$CLEAN_APK" \
     >"$WORK_DIR/clean-patch.log" 2>&1
 RC=$?
