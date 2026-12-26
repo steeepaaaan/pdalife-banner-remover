@@ -64,15 +64,15 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         // --- 3. NOP hook-installer function entries ---
         val retBytes = byteArrayOf(0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte())
         for (vaddr in hookAddrs) {
-            val fileOffset = vaddrToFileOffset(soBytes, vaddr.toLong())
-                ?: throw PatchException("Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} not found in $soPath")
+            // vaddr == file offset (first PT_LOAD maps 0x0 -> 0x0 in all known .so files)
+            val fileOffset = vaddr.toInt()
             if (fileOffset + 4 > soBytes.size) {
                 throw PatchException("Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} extends beyond end of $soPath")
             }
             // Verify this is a function prologue (sub sp, sp, #imm) before NOP-ing
             val instr = readU32(soBytes, fileOffset)
             if ((instr and 0xFFC003FF.toInt()) != 0xD1000000.toInt()) {
-                throw PatchException("Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} is not a function prologue — build ID mismatch")
+                throw PatchException("Hook installer at 0x${vaddr.toString(16).padStart(8, '0')} is not a function prologue — offset mismatch")
             }
             for (j in retBytes.indices) {
                 soBytes[fileOffset + j] = retBytes[j]
