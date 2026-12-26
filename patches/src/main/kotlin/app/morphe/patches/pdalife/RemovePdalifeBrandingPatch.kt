@@ -58,6 +58,7 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
         // --- 2. Find mprotect PLT entry via .dynsym + .rela.dyn ---
         val mprotectPlt = findMprotectPlt(soBytes)
             ?: throw PatchException("Cannot locate mprotect@plt in $soPath")
+        val mplt = mprotectPlt.toInt()
 
         // --- 3. Scan for bl <mprotect@plt>, NOP enclosing function entries ---
         val retBytes = byteArrayOf(0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte())
@@ -65,11 +66,11 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
 
         for (i in 0 until soBytes.size - 4) {
             val instr = readU32(soBytes, i)
-            if (instr and 0xFC000000 == 0x94000000) { // BL
+            if ((instr and 0xFC000000) == 0x94000000) { // BL
                 val imm26 = (instr and 0x03FFFFFF)
                 val signed = if (imm26 and 0x02000000 != 0) imm26 or 0xFC000000 else imm26
                 val target = i + (signed shl 2)
-                if (target == mprotectPlt) {
+                if (target == mplt) {
                     val funcStart = findFunctionStart(soBytes, i)
                     if (funcStart != -1 && funcStart !in noped) {
                         noped.add(funcStart)
@@ -108,7 +109,7 @@ private fun findMprotectPlt(so: ByteArray): Int? {
 
     if (e_shoff == 0L || e_shentsize == 0) return null
 
-    data class Sec(nameOff: Int, type: Int, offset: Long, size: Long, link: Int, info: Int)
+    class Sec(val nameOff: Int, val type: Int, val offset: Long, val size: Long, val link: Int, val info: Int)
     val sections = mutableListOf<Sec>()
     var shstrTab: ByteArray? = null
 
