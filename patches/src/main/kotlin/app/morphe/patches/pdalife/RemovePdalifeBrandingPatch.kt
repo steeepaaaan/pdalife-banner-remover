@@ -57,11 +57,9 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
             throw PatchException("Missing $binPath — not a PDALIFE-modded APK")
         }
 
-        // --- 2. Identify game by .so build ID ---
-        val buildId = findBuildId(soBytes)
-            ?: throw PatchException("Cannot read build ID from $soPath")
-        val hookAddrs = HOOK_INSTALLER_OFFSETS[buildId]
-            ?: throw PatchException("Unknown build ID $buildId — cannot determine hook installer offsets")
+        // --- 2. Identify game by .so file size (unique per game) ---
+        val hookAddrs = HOOK_INSTALLER_OFFSETS[soBytes.size]
+            ?: throw PatchException("Unknown .so size ${soBytes.size} — cannot determine hook installer offsets")
 
         // --- 3. NOP hook-installer function entries ---
         val retBytes = byteArrayOf(0xc0.toByte(), 0x03.toByte(), 0x5f.toByte(), 0xd6.toByte())
@@ -84,17 +82,17 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     }
 }
 
-// Known hook-installer offsets per game, keyed by .so build ID prefix.
+// Known hook-installer offsets per game, keyed by .so file size (unique per game).
 // Offsets are virtual addresses (= file offsets, since PT_LOAD maps 0x0 -> 0x0).
-private val HOOK_INSTALLER_OFFSETS: Map<String, List<Int>> = mapOf(
-    // Slime Rancher 1.1.1103
-    "138f984c314ecee49b3819c2d31cd008b14056a8" to listOf(0x8bb9c, 0x8bfbc, 0x8c0fc),
-    // Don't Starve Pocket 1.19.22
-    "8cf6ca236a969a6512853a17ab335b6f7111505e" to listOf(0x8bbd4, 0x8bff4, 0x8d0a0),
-    // World of Goo 2 1.0.29878322
-    "1b807c32a7164b8e7dd938d193eec530bd9050c5" to listOf(0x8b624),
-    // Subnautica 1.22.83811
-    "8640cc2312125e48aabc7b1b02a6ed9aa2053cc8" to listOf(0x8c09c, 0x8c4bc, 0x8d568),
+private val HOOK_INSTALLER_OFFSETS: Map<Int, List<Int>> = mapOf(
+    // Slime Rancher 1.1.1103 — libPDALIFE.so = 1087480 bytes
+    1087480 to listOf(0x8bb9c, 0x8bfbc, 0x8c0fc),
+    // Don't Starve Pocket 1.19.22 — libPDALIFE.so = 1087528 bytes
+    1087528 to listOf(0x8bbd4, 0x8bff4, 0x8d0a0),
+    // World of Goo 2 1.0.29878322 — libPDALIFE.so = 1081448 bytes
+    1081448 to listOf(0x8b624),
+    // Subnautica 1.22.83811 — libPDALIFE.so = 1088744 bytes
+    1088744 to listOf(0x8c09c, 0x8c4bc, 0x8d568),
 )
 
 /** Read the .note.gnu.build-id from an ELF64 shared object by scanning for the
