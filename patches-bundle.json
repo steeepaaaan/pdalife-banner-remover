@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T17:42:28",
-  "description": "## [1.1.20](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.19...v1.1.20) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* correct Slime Rancher hook installer offsets ([7ca271c](https://github.com/steeepaaaan/pdalife-banner-remover/commit/7ca271c518135be7db35f7b8935dcee62c6d5548))",
-  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.20/patches-1.1.20.mpp",
+  "created_at": "2026-12-26T17:52:04",
+  "description": "## [1.1.21](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.20...v1.1.21) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* ensure verifier script is game-agnostic ([a948381](https://github.com/steeepaaaan/pdalife-banner-remover/commit/a948381ffc12f7466675bb8d1d56e949e34a82fe))",
+  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.21/patches-1.1.21.mpp",
   "signature_download_url": "",
-  "version": "1.1.20"
+  "version": "1.1.21"
 }

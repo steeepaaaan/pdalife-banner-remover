@@ -1,3 +1,9 @@
+## [1.1.21](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.20...v1.1.21) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* ensure verifier script is game-agnostic ([a948381](https://github.com/steeepaaaan/pdalife-banner-remover/commit/a948381ffc12f7466675bb8d1d56e949e34a82fe))
+
 ## [1.1.20](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.19...v1.1.20) (2026-12-26)
 
 ### 🐛 Bug Fixes
