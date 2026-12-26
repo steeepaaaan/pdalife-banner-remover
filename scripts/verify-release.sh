@@ -153,9 +153,10 @@ done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
 echo "==> library: 4 functions NOP'd with ret (16 bytes); no other .so changes"
 
 # PDALIFE config assets must exist but be empty (0 bytes).
-unzip -l "$WORK_DIR/out.apk" | grep -Eq 'assets/(PDALIFE\.conf|PDALIFE\.bin)' \
-    || { echo "FATAL: PDALIFE assets missing from patched APK" >&2; exit 1; }
 for asset in assets/PDALIFE.conf assets/PDALIFE.bin; do
+    if ! unzip -p "$WORK_DIR/out.apk" "$asset" >/dev/null 2>&1; then
+        echo "FATAL: $asset missing from patched APK" >&2; exit 1
+    fi
     size="$(unzip -p "$WORK_DIR/out.apk" "$asset" | wc -c)"
     if [ "$size" -ne 0 ]; then
         echo "FATAL: $asset is $size bytes, expected 0 (empty)" >&2; exit 1
