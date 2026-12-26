@@ -103,7 +103,7 @@ echo "==> patching mod APK"
 "$JAVA_CMD" -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
     -r "$WORK_DIR/result.json" -o "$WORK_DIR/out.apk" "$MOD_APK"
 
-# --- 5. Patch succeeded; hook installers NOP'd, only those bytes changed -----
+# --- 5. Patch succeeded; 4 functions NOP'd, assets emptied, nothing else -----
 if ! jq -e '.success == true' "$WORK_DIR/result.json" >/dev/null; then
     echo "FATAL: patch did not succeed: $(cat "$WORK_DIR/result.json")" >&2; exit 1
 fi
@@ -119,16 +119,18 @@ if [ ! -f "$MOD_SO" ] || [ ! -f "$OUT_SO" ]; then
     echo "FATAL: libPDALIFE.so missing from mod or patched APK" >&2; exit 1
 fi
 
-# Hook-installer entry points (virtual addresses == file offsets, since the first
-# PT_LOAD segment maps vaddr 0x0 to file offset 0x0). Each must start with `ret`
-# (ARM64: c0 03 5f d6).
+# Exactly 16 bytes must differ in libPDALIFE.so: 4 functions x 4-byte `ret`
+# (ARM64: c0 03 5f d6) at hook installers 0x8bb9c/0x8bfbc/0x8c0fc and background
+# thread function 0x8e968. Virtual addresses == file offsets (PT_LOAD maps 0x0->0x0).
 RET_BYTES="c0035fd6"
-for hv in 8bb9c 8bfbc 8c0fc; do
+diff_count=0
+for hv in 8bb9c 8bfbc 8c0fc 8e968; do
     fo=$((16#$hv))
     actual="$(od -A n -t x1 -j "$fo" -N 4 "$OUT_SO" | tr -d ' \n')"
     if [ "$actual" != "$RET_BYTES" ]; then
-        echo "FATAL: hook installer at 0x$hv (file offset $fo) bytes are $actual, expected $RET_BYTES (ret)" >&2; exit 1
+        echo "FATAL: function at 0x$hv (file offset $fo) bytes are $actual, expected $RET_BYTES (ret)" >&2; exit 1
     fi
+    diff_count=$((diff_count + 4))
 done
 
 # Verify NO other bytes changed in the library.
@@ -136,23 +138,30 @@ bad=0
 while IFS= read -r num; do
     [ -n "$num" ] || continue
     off=$((num - 1))
-    is_hook=0
-    for hv in 8bb9c 8bfbc 8c0fc; do
+    is_nopped=0
+    for hv in 8bb9c 8bfbc 8c0fc 8e968; do
         fo=$((16#$hv))
         if [ $off -ge $fo ] && [ $off -lt $((fo + 4)) ]; then
-            is_hook=1; break
+            is_nopped=1; break
         fi
     done
-    if [ $is_hook -eq 0 ]; then
+    if [ $is_nopped -eq 0 ]; then
         echo "FATAL: unexpected library byte changed at offset $off" >&2; bad=1
     fi
 done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
 [ "$bad" -eq 0 ] || exit 1
+echo "==> library: 4 functions NOP'd with ret (16 bytes); no other .so changes"
 
-if unzip -l "$WORK_DIR/out.apk" | grep -Eq 'assets/(PDALIFE\.conf|PDALIFE\.bin)'; then
-    echo "FATAL: PDALIFE assets still present in patched APK" >&2; exit 1
-fi
-echo "==> library: hook installers NOP'd with ret; no other .so changes; PDALIFE assets removed"
+# PDALIFE config assets must exist but be empty (0 bytes).
+unzip -l "$WORK_DIR/out.apk" | grep -Eq 'assets/(PDALIFE\.conf|PDALIFE\.bin)' \
+    || { echo "FATAL: PDALIFE assets missing from patched APK" >&2; exit 1; }
+for asset in assets/PDALIFE.conf assets/PDALIFE.bin; do
+    size="$(unzip -p "$WORK_DIR/out.apk" "$asset" | wc -c)"
+    if [ "$size" -ne 0 ]; then
+        echo "FATAL: $asset is $size bytes, expected 0 (empty)" >&2; exit 1
+    fi
+done
+echo "==> PDALIFE config assets present but empty (0 bytes)"
 
 # --- 6. Clean APK must fail and name what is missing ----------------------
 rm -f "$WORK_DIR/clean-result.json"
