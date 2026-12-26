@@ -10,9 +10,9 @@ pdalife.com injects branding into its modded APKs through a **native injector li
 
 | Difference | APK-A (mod) | APK-B (clean) | Disposition |
 |---|---|---|---|
-| `assets/PDALIFE.conf` (104,088 B) | yes | no | **Removed by patch** |
-| `assets/PDALIFE.bin` (448 B) | yes | no | **Removed by patch** |
-| `lib/arm64-v8a/libPDALIFE.so` (~1.09 MB) | yes | no | **Neutralized by patch** (`JNI_OnLoad` no-op) |
+| `assets/PDALIFE.conf` (104,088 B) | yes | no | **Left intact** (valid config; hook installers NOP'd so nothing reads it) |
+| `assets/PDALIFE.bin` (448 B) | yes | no | **Left intact** (encrypted blob; nothing reads it once hooks are not installed) |
+| `lib/arm64-v8a/libPDALIFE.so` (~1.09 MB) | yes | no | **Neutralized in part** (hook-installer entries NOP'd with ARM64 `ret`; `JNI_OnLoad` left intact) |
 | `classes3.dex`, `classes4.dex`, `classes5.dex` | yes | no | Left (ownership unclear) |
 | `lib/arm64-v8a/libgpdeku.so` | yes | no | Left (referenced from manifest) |
 | `lib/arm64-v8a/libpairipcore.so`, `libpdaprotect.so` | yes | no | Left (protection, not branding) |
@@ -24,9 +24,9 @@ pdalife.com injects branding into its modded APKs through a **native injector li
 
 | Difference | APK-A (mod) | APK-B (clean) | Disposition |
 |---|---|---|---|
-| `assets/PDALIFE.conf` (104,088 B, byte-identical to Slime's) | yes | no | **Removed by patch** |
-| `assets/PDALIFE.bin` (256 B) | yes | no | **Removed by patch** |
-| `lib/arm64-v8a/libPDALIFE.so` (~1.09 MB) | yes | no | **Neutralized by patch** |
+| `assets/PDALIFE.conf` (104,088 B, byte-identical to Slime's) | yes | no | **Left intact** (valid config; hook installers NOP'd so nothing reads it) |
+| `assets/PDALIFE.bin` (256 B) | yes | no | **Left intact** (encrypted blob; nothing reads it once hooks are not installed) |
+| `lib/arm64-v8a/libPDALIFE.so` (~1.09 MB) | yes | no | **Neutralized in part** (hook-installer entries NOP'd with ARM64 `ret`; `JNI_OnLoad` left intact) |
 | `res/xml/splits0.xml` (8,404 B) | yes | no | Left (split-set bookkeeping) |
 | `classes.dex`, `classes2.dex` | modified | original | Mod rebuild; left alone |
 
@@ -34,10 +34,10 @@ pdalife.com injects branding into its modded APKs through a **native injector li
 
 | Difference | APK-A (mod) | APK-B (clean) | Disposition |
 |---|---|---|---|
-| `assets/PDALIFE.conf` (104,088 B, byte-identical to Slime's) | yes | no | **Removed by patch** |
-| `assets/PDALIFE.bin` (192 B) | yes | no | **Removed by patch** |
-| `lib/arm64-v8a/libPDALIFE.so` (~1.08 MB) | yes | no | **Neutralized by patch** |
-| `com.pdalife.PdaApplication` in manifest `<application android:name=...>` | yes | no | **Trigger for neutralization** (left; JNI_OnLoad no-op defeats it) |
+| `assets/PDALIFE.conf` (104,088 B, byte-identical to Slime's) | yes | no | **Left intact** (valid config; hook installers NOP'd so nothing reads it) |
+| `assets/PDALIFE.bin` (192 B) | yes | no | **Left intact** (encrypted blob; nothing reads it once hooks are not installed) |
+| `lib/arm64-v8a/libPDALIFE.so` (~1.08 MB) | yes | no | **Neutralized in part** (hook-installer entries NOP'd with ARM64 `ret`; `JNI_OnLoad` left intact) |
+| `com.pdalife.PdaApplication` in manifest `<application android:name=...>` | yes | no | **Trigger for neutralization** (left; hook-installer NOP defeats it) |
 | `lib/arm64-v8a/libpairipcore.so`, `libpdaprotect.so` | yes | no | Left (protection) |
 
 ### Don't Starve Pocket 1.19.22 (`com.kleientertainment.doNotStarvePocket`)
@@ -46,9 +46,9 @@ Both supplied APKs are mods (entry-identical to each other; no clean reference p
 
 | Difference | APK-A (mod) | APK-B (clean) | Disposition |
 |---|---|---|---|
-| `assets/PDALIFE.conf` (104,088 B, byte-identical to Slime's) | yes | n/a | **Removed by patch** |
-| `assets/PDALIFE.bin` (256 B) | yes | n/a | **Removed by patch** |
-| `lib/arm64-v8a/libPDALIFE.so` (~1.09 MB; contains `A64HookFunction`+`JNI_OnLoad`) | yes | n/a | **Neutralized by patch** |
+| `assets/PDALIFE.conf` (104,088 B, byte-identical to Slime's) | yes | n/a | **Left intact** (valid config; hook installers NOP'd so nothing reads it) |
+| `assets/PDALIFE.bin` (256 B) | yes | n/a | **Left intact** (encrypted blob; nothing reads it once hooks are not installed) |
+| `lib/arm64-v8a/libPDALIFE.so` (~1.09 MB; contains `A64HookFunction`+`JNI_OnLoad`) | yes | n/a | **Neutralized in part** (hook-installer entries NOP'd with ARM64 `ret`; `JNI_OnLoad` left intact) |
 | `com.pdalife.PdaApplication` in manifest | yes | n/a | **Trigger for neutralization** |
 
 ### Shovel Knight Dig — NOT the same injection
@@ -57,14 +57,15 @@ No `PDALIFE.conf/bin`, no `libPDALIFE.so`, no `com.pdalife.PdaApplication`, no P
 
 ## What was removed or neutralized, and why
 
-1. **`lib/arm64-v8a/libPDALIFE.so` — `JNI_OnLoad` neutralized (arm64-v8a).**
+1. **`lib/arm64-v8a/libPDALIFE.so` — hook-installer entries NOP'd (arm64-v8a).**
    - The injector library: exports `JNI_OnLoad`, imports `A64HookFunction`/`A64HookFunctionV`, reads `assets/PDALIFE.conf` at load time.
-   - Patch replaces the arm64 prologue of `JNI_OnLoad` with an immediate `return JNI_VERSION_1_4`: no hooks installed, no config read, no banner/toast setup from this library.
+   - Patch replaces the entry of each mprotect-based hook-installer function with an ARM64 `ret`, so the AArch64 inline hooks that display/schedule the PDALIFE banner and toast are never installed.
+   - `JNI_OnLoad` is left **intact** so `RegisterNatives` registers all native methods (including `com.android.support.Main.tst()`) and the app does not crash.
    - `.so` is **kept** so `System.loadLibrary("PDALIFE")` still resolves (avoids `UnsatisfiedLinkError`).
    - Why: only pdalife-specific code reachable by static analysis; identical across all 4 confirmed games.
 
-2. **`assets/PDALIFE.conf` and `assets/PDALIFE.bin` removed.**
-   - Encrypted config/payload consumed only by `libPDALIFE.so`. Once `JNI_OnLoad` is neutralized nothing reads them.
+2. **`assets/PDALIFE.conf` and `assets/PDALIFE.bin` left intact.**
+   - Encrypted config/payload consumed only by `libPDALIFE.so`. With hook installers NOP'd nothing reads them; keeping them valid prevents the PDALIFE background thread from crashing with JNI errors.
 
 ## What was left alone, and why
 
@@ -74,18 +75,18 @@ No `PDALIFE.conf/bin`, no `libPDALIFE.so`, no `com.pdalife.PdaApplication`, no P
 
 ## Extra injected behavior discovered
 
-None beyond banner/toast injection was found statically. `libPDALIFE.so` imports `pthread_create` and `sleep`, hinting at a background/delayed element (possibly repeating or delayed toast/banner), but the schedule target is unresolved. Neutralizing `JNI_OnLoad` prevents hook installation, which should prevent hook-driven displays — to be confirmed by the test checklist.
+None beyond banner/toast injection was found statically. `libPDALIFE.so` imports `pthread_create` and `sleep`, hinting at a background/delayed element (possibly repeating or delayed toast/banner), but the schedule target is unresolved. NOP-ing the hook-installer entries prevents hook installation, which should prevent hook-driven displays — to be confirmed by the test checklist.
 
 ## Residual risks / unknowns
 
 1. **Trigger call site partially resolved.** `com.pdalife.PdaApplication` is the trigger (confirmed in Goo 2 + DS manifests). Its `onCreate` presumably loads `libPDALIFE.so`, but the exact bytecode call site is inside encrypted DEXes and could not be fingerprinted.
-2. **UI mechanism not confirmed.** If banner/toast is shown from a hook installed *after* startup rather than from `JNI_OnLoad`, neutralizing `JNI_OnLoad` alone may be insufficient; the hooked function must be located dynamically (logcat/Frida) and no-op'd too.
+2. **UI mechanism not confirmed.** If banner/toast is shown from a hook installed *after* startup rather than from `JNI_OnLoad`, NOP-ing the known hook-installer entries alone may be insufficient; the hooked function must be located dynamically (logcat/Frida) and no-op'd too.
 3. **Patch not yet built or tested** (no Android SDK, Morphe template/CLI, or device). Compile and run the Phase 3 test checklist before use.
 4. **Don't Starve has no clean reference** — both supplied APKs are mods. Fingerprints confirmed present, but no formal mod-vs-clean diff possible.
 
 ## Self-test behavior
 
-The patch fingerprints `libPDALIFE.so` (content: `JNI_OnLoad` + `A64HookFunction`) + `assets/PDALIFE.conf` (+ optionally `com.pdalife.PdaApplication` in manifest). Clean APKs lack these, so the patch **fails with a clear error** when run on them — satisfying the required self-test.
+The patch fingerprints `libPDALIFE.so` (content: `JNI_OnLoad` + `A64HookFunction`) + `assets/PDALIFE.conf` + `assets/PDALIFE.bin` (+ optionally `com.pdalife.PdaApplication` in manifest). Clean APKs lack these, so the patch **fails with a clear error** when run on them — satisfying the required self-test.
 
 ## Generalization basis
 
@@ -106,13 +107,14 @@ The patch fingerprints `libPDALIFE.so` (content: `JNI_OnLoad` + `A64HookFunction
 | World of Goo 2 1.0.29878322 | 0x893f0 | 164 B |
 | Don't Starve Pocket 1.19.22 | 0x89f7c | 164 B |
 
-The function prologue is identical in all four (`sub sp, sp, #0x30; stp x29,x30,[sp,#0x10]; stp x20,x19,[sp,#0x20]; add x29,sp,#0x10; mrs x19,TPIDR_EL0; adrp x9,<page>; ...`). It caches `JNIEnv`, runs setup, then calls a hook-installer (`A64HookFunction`-based). Returning `JNI_VERSION_1_4` (0x00010004) immediately from `JNI_OnLoad` prevents hook installation while keeping the library loaded (`System.loadLibrary("PDALIFE")` still resolves, no `UnsatisfiedLinkError`).
+The function prologue is identical in all four (`sub sp, sp, #0x30; stp x29,x30,[sp,#0x10]; stp x20,x19,[sp,#0x20]; add x29,sp,#0x10; mrs x19,TPIDR_EL0; adrp x9,<page>; ...`). It caches `JNIEnv`, runs setup, then calls a hook-installer (`A64HookFunction`-based). `JNI_OnLoad` is left intact so `RegisterNatives` registers all native methods (no crash); the hook-installer functions it calls are NOP'd instead, so no hooks are installed.
 
-Patch applied at patch time: replace the first 12 bytes of `JNI_OnLoad` with
-`80 00 80 52  20 00 a0 72  c0 03 5f d6` = `movz w0, #0x4 / movk w0, #0x1, lsl #16 / ret`.
-Verified end-to-end on World of Goo 2: the patched APK repackages with valid zip integrity,
-`JNI_OnLoad` disassembles to the immediate-return sequence, and `assets/PDALIFE.conf`/`.bin` are
-removed.
+Patch applied at patch time: for each known hook-installer entry point, replace the function's
+first 4 bytes with ARM64 `ret` (`c0 03 5f d6`). `assets/PDALIFE.conf`/`.bin` are left intact
+(valid config prevents the background thread from crashing).
+Verified end-to-end on Slime Rancher 1.1.1103 and Don't Starve Pocket 1.19.22 via the Morphe
+desktop tool: the patched APK repackages with valid zip integrity, hook-installer entries are
+NOP'd with `ret`, and `assets/PDALIFE.conf`/`.bin` are intact.
 
 ## Root cause of the earlier failure
 

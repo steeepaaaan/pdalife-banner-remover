@@ -20,8 +20,8 @@ import kotlin.math.min
  *     config means the PDALIFE background thread does not crash with JNI errors.
  *   - Hook-installer functions (mprotect+memcpy inline hook installation) have their
  *     entry replaced with ARM64 `ret`, so inline banner/toast hooks are never installed.
- *   - Hook installer entry points are identified per-game by matching the .so build ID
- *     against a table of known offsets.
+ *   - Hook installer entry points are identified per-game by matching the .so file size
+ *     (unique per game) against a table of known offsets.
  *
  * Nothing in the mods' own single-player modifications is touched.
  */
@@ -29,7 +29,7 @@ import kotlin.math.min
 @JvmField
 val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
-    description = "Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so build ID.",
+    description = "Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so file size.",
     default = false
 ) {
     execute {

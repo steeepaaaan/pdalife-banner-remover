@@ -25,31 +25,44 @@ manifest components beyond `PdaApplication`, so the patch works on the native in
 
 | Patch | Type | Target | Mechanism | Default |
 |-------|------|--------|-----------|---------|
-| Remove PDALIFE banner and toast | `rawResourcePatch` | `lib/arm64-v8a/libPDALIFE.so` + `assets/PDALIFE.conf/.bin` | Neutralizes `JNI_OnLoad` so it returns `JNI_VERSION_1_4` immediately (no hooks installed) and deletes the dead config assets. The `.so` stays in the APK so `System.loadLibrary("PDALIFE")` still resolves (no `UnsatisfiedLinkError`). | **No** |
+| Remove PDALIFE banner and toast | `rawResourcePatch` | `lib/arm64-v8a/libPDALIFE.so` + `assets/PDALIFE.conf/.bin` | NOPs the mprotect-based hook-installer function entries in libPDALIFE.so so PDALIFE inline hooks are never installed — no banner, no toast. `JNI_OnLoad` runs fully (RegisterNatives registers all native methods, no crash) and PDALIFE config assets are left intact. The `.so` stays in the APK so `System.loadLibrary("PDALIFE")` still resolves (no `UnsatisfiedLinkError`). Hook installer offsets are matched per-game via .so file size. | **No** |
 
-The `JNI_OnLoad` file offset differs per build, so it is located at patch time through the ELF
-dynamic symbol table (`JNI_OnLoad` is an exported dynamic symbol) — not at a hard-coded offset.
+Hook-installer entry points differ per build, so they are matched per-game by the .so file size
+(unique per game) against a table of known offsets — not at hard-coded addresses.
 The patch fingerprints `libPDALIFE.so` (must export `JNI_OnLoad` and import `A64HookFunction`)
-plus `assets/PDALIFE.conf`, and fails loudly with `PatchException` when any is absent. That makes
-clean reference APKs and Shovel Knight Dig (different/no injection) correctly **fail** this patch
-— the required self-test.
+plus `assets/PDALIFE.conf` and `assets/PDALIFE.bin`, and fails loudly with `PatchException` when
+any is absent. That makes clean reference APKs and Shovel Knight Dig (different/no injection)
+correctly **fail** this patch — the required self-test.
 
-## Why the previous version did not work
+## Patch strategy (current)
 
-The earlier patch attempted to neutralize `JNI_OnLoad`, but it had two bugs:
+The patch NOPs (replaces with ARM64 `ret`) the entry of each mprotect-based hook-installer
+function inside `libPDALIFE.so`. Those installers are what attach the AArch64 inline hooks that
+display/schedule the PDALIFE banner and toast. With them NOP'd, no hooks are installed, so no
+banner or toast appears.
 
-1. It searched for the literal string `"JNI_OnLoad"` inside the `.so` and patched bytes there.
-   That string lives in the symbol-name table (`.dynstr`), **not** in the function code, so patching
-   it only corrupted the symbol name and left the real `JNI_OnLoad` untouched — the banner/toast
-   kept showing.
-2. It read/wrote `java.io.File("lib/arm64-v8a/libPDALIFE.so")`, a relative filesystem path that
-   does not refer to the APK entry being patched, so nothing was actually changed.
+`JNI_OnLoad` is left **intact**: it runs fully, `RegisterNatives` registers all native methods
+(including `com.android.support.Main.tst()`), and the app does not crash. `assets/PDALIFE.conf`
+and `assets/PDALIFE.bin` are also left **intact** — valid config keeps the PDALIFE background
+thread from crashing with JNI errors.
 
-This rewrite locates `JNI_OnLoad` via the ELF dynamic symbol table and replaces the first 12 bytes
-of the **function code** with an ARM64 `return JNI_VERSION_1_4` sequence
-(`movz w0, #0x4 / movk w0, #0x1, lsl #16 / ret`), then deletes `assets/PDALIFE.conf` and
-`assets/PDALIFE.bin`. Verified end-to-end on World of Goo 2 (APK repackages cleanly; `JNI_OnLoad`
-disassembles to the immediate-return sequence).
+Hook-installer entry points are matched per-game by `.so` file size (unique per game) against a
+table of known offsets (Slime Rancher, Subnautica, World of Goo 2, Don't Starve Pocket). Nothing
+in the mods' own single-player modifications is touched.
+
+## Why earlier approaches failed
+
+Earlier attempts crashed the mod at cold start:
+
+- Neutralizing `JNI_OnLoad` skipped `RegisterNatives` → `UnsatisfiedLinkError` for
+  `com.android.support.Main.tst()` at app startup.
+- NOP-ing only the hook installers (with config assets removed) left a PDALIFE background thread
+  calling JNI with null → crash.
+- Removing only the config assets left a `JNI GetStaticMethodID(null)` call → crash.
+
+The current strategy combines all three safeguards: hook installers NOP'd, `JNI_OnLoad` intact,
+config assets intact. Verified end-to-end on Slime Rancher 1.1.1103 and Don't Starve Pocket
+1.19.22 via the Morphe desktop tool; clean reference APKs are correctly rejected.
 
 ## Build
 
@@ -136,7 +149,7 @@ named `pdalife-banner-remover` per the template's naming guidance.
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so build ID. |  |
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so file size. |  |
 
 </details>
 

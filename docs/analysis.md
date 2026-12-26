@@ -66,9 +66,11 @@ It fails loudly if any is absent — so clean APKs correctly **fail** this patch
 
 ## Recommended patch strategy (unchanged from batch 1)
 
-Neutralize `libPDALIFE.so`'s exported `JNI_OnLoad` on arm64-v8a so it returns `JNI_VERSION_1_4` immediately (no hooks, no config read, no banner/toast). Keep the `.so` so `System.loadLibrary("PDALIFE")` still resolves. Remove `assets/PDALIFE.conf` and `assets/PDALIFE.bin`. Do not touch `classes3-5.dex`, `libgpdeku.so`, or anything else.
+NOP the mprotect-based hook-installer function entries in `libPDALIFE.so` on arm64-v8a (replace each entry with ARM64 `ret`), so the AArch64 inline hooks that display/schedule the PDALIFE banner and toast are never installed. Keep `JNI_OnLoad` intact so `RegisterNatives` registers all native methods (no crash), and keep `assets/PDALIFE.conf`/`assets/PDALIFE.bin` intact so the PDALIFE background thread does not crash with JNI errors. Do not touch `classes3-5.dex`, `libgpdeku.so`, or anything else.
 
-Residual risk: if the banner/toast is rendered from a hook installed later (not from `JNI_OnLoad` itself), neutralizing `JNI_OnLoad` alone is insufficient; locate the hooked function on a device and add a second no-op.
+Hook-installer entry points are matched per-game by `.so` file size against a table of known offsets (Slime Rancher, Subnautica, World of Goo 2, Don't Starve Pocket).
+
+Residual risk: if the banner/toast is rendered from a hook installed later (not from `JNI_OnLoad` itself), NOP-ing the known hook-installer entries alone is insufficient; locate the hooked function on a device and add a second no-op.
 
 ## Limitations
 
