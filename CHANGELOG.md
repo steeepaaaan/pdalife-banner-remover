@@ -1,3 +1,9 @@
+## [1.1.20](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.19...v1.1.20) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* correct Slime Rancher hook installer offsets ([7ca271c](https://github.com/steeepaaaan/pdalife-banner-remover/commit/7ca271c518135be7db35f7b8935dcee62c6d5548))
+
 ## [1.1.19](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.18...v1.1.19) (2026-12-26)
 
 ### 🐛 Bug Fixes
