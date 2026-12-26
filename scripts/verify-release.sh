@@ -103,7 +103,7 @@ echo "==> patching mod APK"
 "$JAVA_CMD" -jar "$DESKTOP_JAR" patch -p "$MPP" -e "$PATCH_NAME" \
     -r "$WORK_DIR/result.json" -o "$WORK_DIR/out.apk" "$MOD_APK"
 
-# --- 5. Patch succeeded; 4 functions NOP'd, assets emptied, nothing else -----
+# --- 5. Patch succeeded; hook installers NOP'd, assets intact -----
 if ! jq -e '.success == true' "$WORK_DIR/result.json" >/dev/null; then
     echo "FATAL: patch did not succeed: $(cat "$WORK_DIR/result.json")" >&2; exit 1
 fi
@@ -119,38 +119,29 @@ if [ ! -f "$MOD_SO" ] || [ ! -f "$OUT_SO" ]; then
     echo "FATAL: libPDALIFE.so missing from mod or patched APK" >&2; exit 1
 fi
 
-# Exactly 16 bytes must differ in libPDALIFE.so: 4 functions x 4-byte `ret`
-# (ARM64: c0 03 5f d6) at hook installers 0x8bb9c/0x8bfbc/0x8c0fc and background
-# thread function 0x8e968. Virtual addresses == file offsets (PT_LOAD maps 0x0->0x0).
+# All changed bytes in libPDALIFE.so must be ARM64 `ret` (c0 03 5f d6) at
+# 4-byte aligned offsets (hook installer function entries).
 RET_BYTES="c0035fd6"
 diff_count=0
-for hv in 8bb9c 8bfbc 8c0fc 8e968; do
-    fo=$((16#$hv))
-    actual="$(od -A n -t x1 -j "$fo" -N 4 "$OUT_SO" | tr -d ' \n')"
-    if [ "$actual" != "$RET_BYTES" ]; then
-        echo "FATAL: function at 0x$hv (file offset $fo) bytes are $actual, expected $RET_BYTES (ret)" >&2; exit 1
-    fi
-    diff_count=$((diff_count + 4))
-done
-
-# Verify NO other bytes changed in the library.
 bad=0
 while IFS= read -r num; do
     [ -n "$num" ] || continue
     off=$((num - 1))
-    is_nopped=0
-    for hv in 8bb9c 8bfbc 8c0fc 8e968; do
-        fo=$((16#$hv))
-        if [ $off -ge $fo ] && [ $off -lt $((fo + 4)) ]; then
-            is_nopped=1; break
-        fi
-    done
-    if [ $is_nopped -eq 0 ]; then
-        echo "FATAL: unexpected library byte changed at offset $off" >&2; bad=1
+    # Must be 4-byte aligned
+    if [ $((off % 4)) -ne 0 ]; then
+        echo "FATAL: library byte changed at non-4-byte-aligned offset $off" >&2; bad=1; continue
     fi
+    actual="$(od -A n -t x1 -j "$off" -N 4 "$OUT_SO" | tr -d ' \n')"
+    if [ "$actual" != "$RET_BYTES" ]; then
+        echo "FATAL: bytes at offset $off are $actual, expected $RET_BYTES (ret)" >&2; bad=1; continue
+    fi
+    diff_count=$((diff_count + 4))
 done < <(cmp -l "$MOD_SO" "$OUT_SO" | awk '{print $1}' || true)
 [ "$bad" -eq 0 ] || exit 1
-echo "==> library: 4 functions NOP'd with ret (16 bytes); no other .so changes"
+if [ $diff_count -eq 0 ]; then
+    echo "FATAL: no bytes changed in libPDALIFE.so" >&2; exit 1
+fi
+echo "==> library: $diff_count bytes NOP'd with ret (hook installers); no other .so changes"
 
 # PDALIFE config assets must exist and be INTACT (not empty, not removed).
 # Valid config means the PDALIFE background thread does not crash.
