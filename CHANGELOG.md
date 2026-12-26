@@ -1,3 +1,9 @@
+## [1.1.19](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.18...v1.1.19) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* use vaddr directly as file offset ([47006c0](https://github.com/steeepaaaan/pdalife-banner-remover/commit/47006c02056dd85638acced0903be4258aefe212))
+
 ## [1.1.18](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.17...v1.1.18) (2026-12-26)
 
 ### 🐛 Bug Fixes
