@@ -86,7 +86,7 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
 // Offsets are virtual addresses (= file offsets, since PT_LOAD maps 0x0 -> 0x0).
 private val HOOK_INSTALLER_OFFSETS: Map<Int, List<Int>> = mapOf(
     // Slime Rancher 1.1.1103 — libPDALIFE.so = 1087480 bytes
-    1087480 to listOf(0x8bb9c, 0x8bfbc, 0x8c0fc),
+    1087480 to listOf(0x8bb9c, 0x8bfbc),
     // Don't Starve Pocket 1.19.22 — libPDALIFE.so = 1087528 bytes
     1087528 to listOf(0x8bbd4, 0x8bff4, 0x8d0a0),
     // World of Goo 2 1.0.29878322 — libPDALIFE.so = 1081448 bytes
