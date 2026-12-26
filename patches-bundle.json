@@ -1,8 +1,7 @@
 {
-  "name": "PDALIFE Banner Remover",
-  "created_at": "2026-12-23T23:27:09",
-  "description": "## [1.1.6](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.5...v1.1.6) (2026-12-23)\n\n### 🐛 Bug Fixes\n\n* expose patch as public static Patch field for Morphe discovery ([03ce04d](https://github.com/steeepaaaan/pdalife-banner-remover/commit/03ce04d5ff34532084d617f1b7b6043a86fa9938))\n* type patch field as Patch<ResourcePatchContext> for Morphe discovery ([8ce172e](https://github.com/steeepaaaan/pdalife-banner-remover/commit/8ce172e66d9b1183368a8809f2205c2f0d2b1127))",
-  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.6/patches-1.1.6.mpp",
+  "created_at": "2026-12-26T00:47:44",
+  "description": "## [1.1.7](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.6...v1.1.7) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* add name field to patches-bundle.json so Morphe Manager shows a source name instead of \"unnamed\" ([044a25e](https://github.com/steeepaaaan/pdalife-banner-remover/commit/044a25e267049499cf633ac6803f6fa8f48e28a7))",
+  "download_url": "https://github.com/steeepaaaan/pdalife-banner-remover/releases/download/v1.1.7/patches-1.1.7.mpp",
   "signature_download_url": "",
-  "version": "1.1.6"
+  "version": "1.1.7"
 }
