@@ -1,3 +1,9 @@
+## [1.1.9](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.8...v1.1.9) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* inject name field into patches-bundle.json during release so Morphe Manager shows a source name instead of "unnamed" ([bd2d82e](https://github.com/steeepaaaan/pdalife-banner-remover/commit/bd2d82e0d26934e4d873381a26b732d6068743d1))
+
 ## [1.1.8](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.7...v1.1.8) (2026-12-26)
 
 ### 🐛 Bug Fixes
