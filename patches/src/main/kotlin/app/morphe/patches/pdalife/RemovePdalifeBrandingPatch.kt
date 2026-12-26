@@ -22,8 +22,10 @@ import kotlin.jvm.JvmField
  *   - lib/arm64-v8a/libPDALIFE.so is left COMPLETELY intact. JNI_OnLoad runs normally,
  *     so all native methods are registered via RegisterNatives (including
  *     com.android.support.Main.tst()) and the app does not crash.
- *   - Only assets/PDALIFE.conf and assets/PDALIFE.bin are removed. Without its config,
- *     the PDALIFE injector has nothing to display — no banner, no toast.
+ *   - assets/PDALIFE.conf and assets/PDALIFE.bin are replaced with empty files.
+ *     Without valid config, the PDALIFE injector cannot display the banner or toast.
+ *     Removing the assets entirely caused a JNI crash in the Unity engine when
+ *     PDALIFE's registered native methods were called; empty files avoid that.
  *
  * Fingerprinting refuses anything that is not a pdalife-modded build: libPDALIFE.so must
  * export JNI_OnLoad and import A64HookFunction, and assets/PDALIFE.conf must be present.
@@ -35,7 +37,7 @@ import kotlin.jvm.JvmField
 @JvmField
 val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
-    description = "Universal patch: Keeps libPDALIFE.so completely intact so JNI_OnLoad runs and all native methods are registered (no crash). Removes the PDALIFE config assets (assets/PDALIFE.conf, assets/PDALIFE.bin) so the injector has nothing to display — no banner, no toast. Works on any app that contains the PDALIFE injector artifacts; fails loudly if they are absent.",
+    description = "Universal patch: Keeps libPDALIFE.so completely intact so JNI_OnLoad runs and all native methods are registered (no crash). Replaces PDALIFE config assets (assets/PDALIFE.conf, assets/PDALIFE.bin) with empty files so the injector has no valid config to display — no banner, no toast. Works on any app that contains the PDALIFE injector artifacts; fails loudly if they are absent.",
     default = false
 ) {
     execute {
@@ -65,12 +67,14 @@ val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
             throw PatchException("Missing $confPath — not a PDALIFE-modded APK")
         }
 
-        // --- 2. Remove the now-dead config assets ---
+        // --- 2. Replace config assets with empty files ---
         // libPDALIFE.so is NOT modified: JNI_OnLoad runs fully, RegisterNatives
-        // registers all native methods, and the app does not crash. Without its
-        // config, the PDALIFE injector cannot display the banner or toast.
-        delete(confPath)
-        delete(binPath)
+        // registers all native methods, and the app does not crash. Empty config
+        // files mean the PDALIFE injector has nothing to display — no banner,
+        // no toast. Removing the assets entirely caused a JNI crash when Unity
+        // called PDALIFE's registered native methods.
+        this[confPath].writeBytes(ByteArray(0))
+        this[binPath].writeBytes(ByteArray(0))
     }
 }
 
