@@ -1,3 +1,9 @@
+## [1.1.13](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.12...v1.1.13) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* minimal patch v2 — replace config assets with empty files ([9b46114](https://github.com/steeepaaaan/pdalife-banner-remover/commit/9b46114f8aa20521976b1f2267e470df47a36ef5))
+
 ## [1.1.12](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.11...v1.1.12) (2026-12-26)
 
 ### 🐛 Bug Fixes
