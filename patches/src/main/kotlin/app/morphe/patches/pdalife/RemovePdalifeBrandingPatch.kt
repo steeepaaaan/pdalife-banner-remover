@@ -132,7 +132,7 @@ private fun findBuildId(so: ByteArray): String? {
     fun secName(off: Int): String {
         if (shstrTab == null) return ""
         var p = off
-        while (p < shstrTab.size && shstrTab[p] != 0) p++
+        while (p < shstrTab.size && shstrTab[p].toInt() != 0) p++
         return String(shstrTab, off, p - off, Charsets.UTF_8)
     }
 
@@ -148,7 +148,7 @@ private fun findBuildId(so: ByteArray): String? {
             if (noteType != 3) return null // NT_GNU_BUILD_ID = 3
             var nameOffset = 12
             var nameEnd = nameOffset + namesz
-            var descEnd = nameEnd + ((descsz + 3) and ~3)
+            var descEnd = nameEnd + ((descsz + 3) and 0xFFFFFFFC)
             if (descEnd > noteData.size) return null
             val buildIdBytes = noteData.copyOfRange(nameEnd, descEnd)
             return buildIdBytes.joinToString("") { "%02x".format(it and 0xFF) }
