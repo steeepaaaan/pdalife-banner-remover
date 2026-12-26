@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
 import java.io.File
 import kotlin.jvm.JvmField
+import kotlin.math.min
 
 /**
  * Remove the PDALIFE banner and toast injected by pdalife.com into its modded APKs.
