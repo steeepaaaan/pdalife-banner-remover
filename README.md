@@ -98,6 +98,10 @@ in app-private storage (`Android/data/<package>/` or similar) and uninstalling c
 Keep Morphe Manager's keystore backed up if you want future patched builds to install over this
 one.
 
+## Build status
+
+The `.mpp` bundle is built by GitHub Actions CI on push to `main`/`dev` and published as a GitHub Release asset. Morphe Manager loads it from `patches-bundle.json` as a remote patch source.
+
 ## Test checklist
 
 - [ ] Patching completes with no errors
