@@ -1,5 +1,8 @@
 package app.morphe.patches.pdalife
 
+import app.morphe.patcher.patch.ApkFileType
+import app.morphe.patcher.patch.AppTarget
+import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.Patch
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.ResourcePatchContext
@@ -23,15 +26,53 @@ import kotlin.math.min
  *   - Hook installer entry points are identified per-game by matching the .so file size
  *     (unique per game) against a table of known offsets.
  *
+ * TARGETED PATCH: Declared compatibleWith() for Slime Rancher 1.1.1103, Subnautica
+ * 1.22.83811, World of Goo 2 1.0.29878322, and Don't Starve Pocket 1.19.22. Morphe
+ * Manager will only offer it for these packages. To add another pdalife mod, see
+ * docs/guide.md.
+ *
  * Nothing in the mods' own single-player modifications is touched.
  */
 @Suppress("DEPRECATION")
 @JvmField
 val removePdalifeBrandingPatch: Patch<ResourcePatchContext> = resourcePatch(
     name = "Remove PDALIFE banner and toast",
-    description = "Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so file size.",
+    description = "Targeted patch: NOPs the mprotect-based hook-installer functions in libPDALIFE.so so PDALIFE inline hooks are never installed — no banner, no toast. Keeps JNI_OnLoad intact (RegisterNatives registers all native methods, no crash) and keeps PDALIFE config assets intact. Hook installer offsets are matched per-game via .so file size.",
     default = false
 ) {
+    compatibleWith(
+        Compatibility(
+            name = "Slime Rancher",
+            packageName = "com.playdigious.slimerancher",
+            apkFileType = ApkFileType.APK,
+            targets = listOf(AppTarget(version = "1.1.1103"))
+        )
+    )
+    compatibleWith(
+        Compatibility(
+            name = "Subnautica",
+            packageName = "com.unknownworlds.subnautica",
+            apkFileType = ApkFileType.APK,
+            targets = listOf(AppTarget(version = "1.22.83811"))
+        )
+    )
+    compatibleWith(
+        Compatibility(
+            name = "World of Goo 2",
+            packageName = "com.twodboy.wog2",
+            apkFileType = ApkFileType.APK,
+            targets = listOf(AppTarget(version = "1.0.29878322"))
+        )
+    )
+    compatibleWith(
+        Compatibility(
+            name = "Don't Starve Pocket",
+            packageName = "com.kleientertainment.doNotStarvePocket",
+            apkFileType = ApkFileType.APK,
+            targets = listOf(AppTarget(version = "1.19.22"))
+        )
+    )
+
     execute {
         val soPath = "lib/arm64-v8a/libPDALIFE.so"
         val confPath = "assets/PDALIFE.conf"

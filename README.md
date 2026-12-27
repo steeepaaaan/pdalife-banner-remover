@@ -50,6 +50,20 @@ Hook-installer entry points are matched per-game by `.so` file size (unique per 
 table of known offsets (Slime Rancher, Subnautica, World of Goo 2, Don't Starve Pocket). Nothing
 in the mods' own single-player modifications is touched.
 
+## Adding support for a new PDALIFE app
+
+The patch is **targeted** (declared `compatibleWith` for Slime Rancher, Subnautica, World of Goo 2,
+and Don't Starve Pocket). To add another pdalife-modded app, you do not need to reimplement the
+patch logic — just find the hook-installer offsets in that app's `libPDALIFE.so` and add them to
+the offset table. See **`docs/guide.md`** for the full step-by-step procedure:
+
+1. Verify the app has PDALIFE injection (`libPDALIFE.so`, `PDALIFE.conf`, `PDALIFE.bin`)
+2. Disassemble `libPDALIFE.so` and find the mprotect+memcpy hook-installer entry points
+3. Get the `.so` file size (unique per game/build)
+4. Add an entry to `HOOK_INSTALLER_OFFSETS` in `RemovePdalifeBrandingPatch.kt`
+5. Optionally add a `compatibleWith` block so Morphe Manager offers it for that package
+6. Build, patch, install, and test on a device
+
 ## Why earlier approaches failed
 
 Earlier attempts crashed the mod at cold start:
@@ -97,7 +111,7 @@ config assets intact. Verified end-to-end on Slime Rancher 1.1.1103 and Don't St
      (e.g. SAI). Morphe Manager patches plain APKs only.
    - **World of Goo 2:** patch `World-of-Goo-2-v1-0-29878322-patched-pdalife.apk` directly.
    - **Don't Starve Pocket:** patch `Dont-Starve-Pocket-v1-19-22-mod-pdalife.apk` directly.
-4. Patch and install. The patch is disabled by default (Morphe Manager forces universal patches off) — tick it in Morphe Manager.
+4. Patch and install. The patch is disabled by default — tick it in Morphe Manager.
 5. Do **not** also enable the old "Remove PDALIFE Application from manifest" patch — removing
    `android:name` prevents `libPDALIFE.so` from being loaded and causes `UnsatisfiedLinkError` for
    native `onCreate` methods.
