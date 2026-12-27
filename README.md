@@ -156,14 +156,64 @@ GPLv3 with the Morphe extra condition: do not name a derivative work "Morphe". T
 named `pdalife-banner-remover` per the template's naming guidance.
 
 <!-- PATCHES_START -->
-> **[v1.1.21](https://github.com/steeepaaaan/pdalife-banner-remover/releases/tag/v1.1.21)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.2.0](https://github.com/steeepaaaan/pdalife-banner-remover/releases/tag/v1.2.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;4 patches total
 <details open>
-<summary>🌐 Universal&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<summary>📦 Slime Rancher&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
+
+**🎯 Supported versions:**
+
+| 1.1.1103 |
+| :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Universal patch: Keeps libPDALIFE.so and PDALIFE config assets intact (no crash). NOPs the mprotect-based hook-installer functions so PDALIFE inline hooks are never installed — no banner, no toast. Hook installer offsets are matched per-game via .so file size. |  |
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Targeted patch: NOPs the mprotect-based hook-installer functions in libPDALIFE.so so PDALIFE inline hooks are never installed — no banner, no toast. Keeps JNI_OnLoad intact (RegisterNatives registers all native methods, no crash) and keeps PDALIFE config assets intact. Hook installer offsets are matched per-game via .so file size. |  |
+
+</details>
+
+<details open>
+<summary>📦 Subnautica&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<br>
+
+**🎯 Supported versions:**
+
+| 1.22.83811 |
+| :---: |
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Targeted patch: NOPs the mprotect-based hook-installer functions in libPDALIFE.so so PDALIFE inline hooks are never installed — no banner, no toast. Keeps JNI_OnLoad intact (RegisterNatives registers all native methods, no crash) and keeps PDALIFE config assets intact. Hook installer offsets are matched per-game via .so file size. |  |
+
+</details>
+
+<details open>
+<summary>📦 World of Goo 2&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<br>
+
+**🎯 Supported versions:**
+
+| 1.0.29878322 |
+| :---: |
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Targeted patch: NOPs the mprotect-based hook-installer functions in libPDALIFE.so so PDALIFE inline hooks are never installed — no banner, no toast. Keeps JNI_OnLoad intact (RegisterNatives registers all native methods, no crash) and keeps PDALIFE config assets intact. Hook installer offsets are matched per-game via .so file size. |  |
+
+</details>
+
+<details open>
+<summary>📦 Don't Starve Pocket&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<br>
+
+**🎯 Supported versions:**
+
+| 1.19.22 |
+| :---: |
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [Remove PDALIFE banner and toast](#remove-pdalife-banner-and-toast) | Targeted patch: NOPs the mprotect-based hook-installer functions in libPDALIFE.so so PDALIFE inline hooks are never installed — no banner, no toast. Keeps JNI_OnLoad intact (RegisterNatives registers all native methods, no crash) and keeps PDALIFE config assets intact. Hook installer offsets are matched per-game via .so file size. |  |
 
 </details>
 

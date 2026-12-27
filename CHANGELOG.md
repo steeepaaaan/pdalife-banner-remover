@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.21...v1.2.0) (2026-12-27)
+
+### ✨ New Features
+
+* make patch targeted per-game + add guide for new PDALIFE apps ([e9b51b2](https://github.com/steeepaaaan/pdalife-banner-remover/commit/e9b51b2637478f33bf77e666fb55ef5b5d920e98))
+
 ## [1.1.21](https://github.com/steeepaaaan/pdalife-banner-remover/compare/v1.1.20...v1.1.21) (2026-12-26)
 
 ### 🐛 Bug Fixes
